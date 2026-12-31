@@ -1,0 +1,33 @@
+name: Rust mirror CI
+on: { push: { branches: ["mirror/rs-*"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the source tree exactly
+        run: rm -rf .github/workflows && mv .mirror-workflows .github/workflows && git add -A && git -c user.name=mirror -c user.email=mirror@localhost commit -qm "source tree"
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: rustup toolchain install 1.85.1 --profile minimal --target wasm32-unknown-unknown && rustup default 1.85.1 && sudo apt-get update -qq && sudo apt-get install -y -qq clang lld z3
+      - name: Library, binary and integration tests, shard ${{ matrix.shard }} of 4
+        run: |
+          args=$(ls tests/*.rs | xargs -n1 basename | sed 's/\.rs$//' | awk 'NR%4==${{ matrix.shard }}{print "--test " $0}' | tr '\n' ' ')
+          if [ ${{ matrix.shard }} = 0 ]; then args="--lib --bins $args"; fi
+          cargo test --locked --no-fail-fast $args
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the source tree exactly
+        run: rm -rf .github/workflows && mv .mirror-workflows .github/workflows && git add -A && git -c user.name=mirror -c user.email=mirror@localhost commit -qm "source tree"
+      - run: rustup toolchain install 1.85.1 --profile minimal --component clippy --target wasm32-unknown-unknown && rustup default 1.85.1
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --locked --release --lib --target wasm32-unknown-unknown
