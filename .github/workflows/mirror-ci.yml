@@ -1,0 +1,40 @@
+name: Wasm runtime mirror CI
+on: { push: { branches: ["mirror/wasm-*"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  plain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the source tree exactly
+        run: rm -rf .github/workflows && mv .mirror-workflows .github/workflows && git add -A && git -c user.name=mirror -c user.email=mirror@localhost commit -qm "source tree"
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld
+      - run: npm test
+  compiler:
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the source tree exactly
+        run: rm -rf .github/workflows && mv .mirror-workflows .github/workflows && git add -A && git -c user.name=mirror -c user.email=mirror@localhost commit -qm "source tree"
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.llvm, ref: main, path: .real/llvm, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq build-essential cmake clang lld llvm-dev
+      - run: mv .real "$RUNNER_TEMP/real" && cmake -S "$RUNNER_TEMP/real/llvm" -B "$RUNNER_TEMP/b" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build "$RUNNER_TEMP/b" --target oreslang-llvmc --parallel 4
+      - name: Tests gated on the real compiler, shard ${{ matrix.shard }} of 4
+        run: |
+          export ORESLANG_LLVM_COMPILER="$RUNNER_TEMP/b/oreslang-llvmc" ORESLANG_LLVM_SOURCE_ROOT="$RUNNER_TEMP/real/llvm" CLANG="$(command -v clang)"
+          export ORESLANG_LLVM_COMPILER_SHA256="$(sha256sum "$ORESLANG_LLVM_COMPILER" | cut -d' ' -f1)"
+          export ORESLANG_LLVM_SOURCE_SHA="$(git -C "$ORESLANG_LLVM_SOURCE_ROOT" rev-parse HEAD)" ORESLANG_LLVM_SOURCE_TREE="$(git -C "$ORESLANG_LLVM_SOURCE_ROOT" rev-parse 'HEAD^{tree}')"
+          export ATTO_LLVM_COMPILER="$ORESLANG_LLVM_COMPILER" ATTO_LLVM_COMPILER_SHA256="$ORESLANG_LLVM_COMPILER_SHA256"
+          files=$(grep -lE 'ORESLANG_LLVM_COMPILER|ATTO_LLVM_COMPILER' tests/*.test.mjs | sort | awk 'NR%4==${{ matrix.shard }}')
+          node --test --test-concurrency=3 --test-timeout=900000 $files
