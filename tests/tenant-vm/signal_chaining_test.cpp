@@ -70,7 +70,8 @@ int main() {
     limits.carriers = 1; // so the turn after a fault runs on the thread that faulted
     TenantVmHost host(limits);
 
-    if (sigsetjmp(recovered, 1) == 0) *reinterpret_cast<volatile int*>(8) = 1;
+    volatile std::uintptr_t unmapped = 8; // volatile, or gcc rejects the write below
+    if (sigsetjmp(recovered, 1) == 0) *reinterpret_cast<volatile int*>(unmapped) = 1;
     check(faults == 1, "the process's own handler still gets the process's own fault");
     check(held, "with the signals blocked that it asked to block");
     check(reentrant, "and its own signal open, as it asked");
