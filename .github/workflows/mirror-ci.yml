@@ -1,0 +1,22 @@
+name: Java mirror CI
+on: { push: { branches: ['mirror/java-*'] } }
+permissions: { contents: read }
+concurrency: { group: '${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the source tree exactly
+        run: rm -rf .github/workflows && mv .mirror-workflows .github/workflows && git add -A && git -c user.name=mirror -c user.email=mirror@localhost commit -qm "source tree"
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: { version: '25.3', java-version: '25', distribution: 'graalvm', cache: maven }
+      - run: mvn -B -ntp -q test-compile
+      - name: Tests, shard ${{ matrix.shard }} of 8
+        run: |
+          (cd target/test-classes; find . -name '*Test.class' -o -name '*Tests.class' -o -name 'Test*.class' -o -name '*TestCase.class' | grep -v '\$' | sed 's#^\./##;s#\.class$#.java#' | sort -u) | awk 'NR%8==${{ matrix.shard }}' > "$RUNNER_TEMP/shard.txt"
+          wc -l < "$RUNNER_TEMP/shard.txt"
+          mvn -B -ntp -Dores.runtime.carriers=native surefire:test -Dsurefire.includesFile="$RUNNER_TEMP/shard.txt" -Dsurefire.failIfNoSpecifiedTests=false
