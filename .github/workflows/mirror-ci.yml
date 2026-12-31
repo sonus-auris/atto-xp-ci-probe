@@ -1,0 +1,21 @@
+name: Site mirror CI
+on: { push: { branches: ["mirror/site-*"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the source tree exactly
+        run: rm -rf .github/workflows && mv .mirror-workflows .github/workflows && git add -A && git -c user.name=mirror -c user.email=mirror@localhost commit -qm "source tree"
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          npm --prefix play test
+          npm --prefix play run test:browser
+          npm --prefix play run test:e2e
+          npm --prefix play run test:project
