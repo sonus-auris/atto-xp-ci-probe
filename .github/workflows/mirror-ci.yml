@@ -1,0 +1,18 @@
+name: LLVM mirror CI
+on: { push: { branches: ['mirror/llvm-*'] } }
+permissions: { contents: read }
+concurrency: { group: '${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { shard: [1, 2, 3, 4] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the source tree exactly
+        run: rm -rf .github/workflows && mv .mirror-workflows .github/workflows && git add -A && git -c user.name=mirror -c user.email=mirror@localhost commit -qm "source tree"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq build-essential cmake clang llvm-dev python3
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+      - run: cmake --build build --parallel 4
+      - run: ctest --test-dir build --output-on-failure --timeout 240 --parallel 3 -I ${{ matrix.shard }},,4
