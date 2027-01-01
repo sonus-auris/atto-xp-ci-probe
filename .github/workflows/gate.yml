@@ -1,0 +1,25 @@
+name: wrong-programs
+on: push
+permissions:
+  contents: read
+jobs:
+  wrong:
+    name: ${{ matrix.bug }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        bug: [decides-alone, none-means-no, lost-means-no]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {path: probe, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: f753ca947205ed9c1bc95887d6731ca0f8ce8293, path: log, persist-credentials: false}
+      - env:
+          BUG: ${{ matrix.bug }}
+        run: |
+          cd log; bash ../probe/wrong-prog.sh "$BUG"; cd net; cargo test --locked --test groups --no-run
+          set +e
+          for seed in 1 2 3 4; do ATTO_CHAOS_SECONDS=60 ATTO_CHAOS_SEED=$seed cargo test --locked --test groups -- --nocapture > out 2>&1; s=$?
+            echo "WRONG $BUG seed $seed exit=$s $(grep -h -A2 'panicked at tests' out | tr '\n' ' ' | cut -c1-250) $(grep -h 'transfers, ' out)"; done
