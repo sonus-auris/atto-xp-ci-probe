@@ -1,0 +1,25 @@
+name: "claude-bc-pair"
+on: { push: { branches: ["mirror/claude-bc-pair"] } }
+permissions: { contents: read }
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: cranelift, ref: daaf4f1d0ed8c958cbd89696cdb29df443fd9914, drop: none }
+          - { compiler: java, ref: main, drop: arrow }
+    name: "${{ matrix.compiler }} without skip ${{ matrix.drop }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-borrow-checker.rs, ref: ac9f4bd8f9dd52180ccddc84c2259b780eee68ec, path: checker, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: "atto-lang/atto-source.${{ matrix.compiler }}", ref: "${{ matrix.ref }}", path: compiler, persist-credentials: false }
+      - run: |
+          set -euo pipefail
+          p=checker/conformance/ownership-programs-v1/programs.json
+          jq 'del(.dialects.java.random_skip["${{ matrix.drop }}"])' $p > p.json && cp p.json $p
+          if [ -n "${JAVA_HOME_25_X64:-}" ]; then export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH; fi
+          checker/conformance/ownership-programs-v1/run.sh ${{ matrix.compiler }} compiler "$RUNNER_TEMP/out" --random 1 1000
