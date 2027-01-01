@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { repository: atto-lang/atto-platform-conformance, ref: 2f0bb44f757eef945130adbd4dbb913f3697a0fa, path: conf, fetch-depth: 2, persist-credentials: false }
+        with: { repository: atto-lang/atto-platform-conformance, ref: 23a8d84977fd4219ac0d12a66eedcb9d6bd40a58, path: conf, fetch-depth: 3, persist-credentials: false }
       - run: |
           git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.${{ matrix.b }}.git
           git fetch -q --depth 200 origin main && git checkout -q ${{ matrix.sha }} && git log -1 --oneline
@@ -32,7 +32,7 @@ jobs:
       - if: matrix.b != 'net'
         run: |
           cd src; case ${{ matrix.b }} in rs) n=attoc;; *) n=attoc-${{ matrix.b }};; esac
-          cargo build -q --locked --bin $n 2>&1 | grep -E '^error' ; ls -l target/debug/$n
+          cargo build -q --locked --bin $n 2>&1 | { grep -E "^error" || true; }; ls -l target/debug/$n
       - run: |
           case ${{ matrix.b }} in net) c="dotnet $RUNNER_TEMP/net/oresnet.dll";; rs) c=$PWD/src/target/debug/attoc;; *) c=$PWD/src/target/debug/attoc-${{ matrix.b }};; esac
           bash probe.sh ${{ matrix.b }} $c
@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { repository: atto-lang/atto-platform-conformance, ref: 2f0bb44f757eef945130adbd4dbb913f3697a0fa, persist-credentials: false }
+        with: { repository: atto-lang/atto-platform-conformance, ref: 23a8d84977fd4219ac0d12a66eedcb9d6bd40a58, persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - run: node --test tests/borrow_guest_exit_v1.test.mjs tests/std-metrics-json-zorde-core-borrow.test.mjs tests/execution-context-unwind-v1.test.mjs tests/exception-unwind-ownership-guest-v1.test.mjs
