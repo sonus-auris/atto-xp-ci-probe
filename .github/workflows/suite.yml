@@ -1,0 +1,28 @@
+name: "claude-bc-arrows-2"
+on: { push: { branches: ["mirror/claude-bc-arrows-2"] } }
+permissions: { contents: read }
+jobs:
+  compare:
+    strategy: { fail-fast: false, matrix: { compiler: [java, rs] } }
+    name: "${{ matrix.compiler }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-borrow-checker.rs, ref: 65d6df0c796a219f9854157c3fcb994913deb727, path: checker, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: "atto-lang/atto-source.${{ matrix.compiler }}", ref: "${{ matrix.compiler == 'rs' && 'acbb1ba38e09adf98740cffca5e56879a2ed8714' || 'main' }}", path: compiler, persist-credentials: false }
+      - env: { C: "${{ matrix.compiler }}" }
+        run: |
+          set -uo pipefail
+          if [ -n "${JAVA_HOME_25_X64:-}" ]; then export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH; fi
+          git -C compiler log -1 --format='COMPILER %H'
+          run() { checker/conformance/ownership-programs-v1/run.sh $C compiler "$RUNNER_TEMP/out-$1" --random $1 $2; }
+          bad=0; run 1 1000 || bad=1
+          if [ $C = java ]; then export TOOL=$PWD/compiler/target/classes; else export TOOL=$RUNNER_TEMP/out-1/build/release/attoc; fi
+          for seed in 501 77001 424242 9 31337; do run $seed 2000 || bad=1; done
+          mkdir failing; for r in "$RUNNER_TEMP"/out-*/random; do for c in $(jq -r 'select(.fails==true)|.case' $r/result.jsonl); do cp $r/programs/$c.atto failing/; done; done
+          exit $bad
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "failing-${{ matrix.compiler }}", path: failing, if-no-files-found: ignore }
