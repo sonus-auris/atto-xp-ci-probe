@@ -1,0 +1,11 @@
+[package]
+name = "tenant-vm-hostile-suite"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Its own workspace: this links libtenantvm, which the compiler does not need.
+[workspace]
+
+[dependencies]
+atto-tenancy = { path = "../../native/tenancy" }
