@@ -1,0 +1,33 @@
+name: transfers
+on: push
+permissions:
+  contents: read
+jobs:
+  seeds:
+    name: ${{ matrix.os }} ${{ matrix.seed }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest]
+        seed: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: a2d4cdd5b30c223940113358f4d21b970d543b0c, path: log, persist-credentials: false}
+      - if: runner.os == 'macOS'
+        run: |
+          cd log/net; cargo fetch --locked; mkdir -p "$RUNNER_TEMP/protoc"
+          ln -s ~/.cargo/registry/src/*/protobuf-build-0.14.1/bin/protoc-osx-x86_64 "$RUNNER_TEMP/protoc/protoc"
+          echo "$RUNNER_TEMP/protoc" >> "$GITHUB_PATH"
+      - env:
+          SEED: ${{ matrix.seed }}
+        run: |
+          cd log/net; cargo test --locked --test transfers --no-run
+          bad=0
+          for more in 0 10 20; do
+            export ATTO_CHAOS_SECONDS=60 ATTO_CHAOS_SEED=$((SEED + more))
+            cargo test --locked --test transfers -- --nocapture > out 2>&1 || { bad=1; cat out; }
+            echo "SEED $ATTO_CHAOS_SEED $(grep -h 'transfers, ' out || echo FAILED)"
+          done
+          exit $bad
