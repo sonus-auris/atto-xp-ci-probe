@@ -1,0 +1,53 @@
+name: Guest lowering in Rust
+on:
+  push:
+    branches: ['ci/tenant-lower-guest']
+permissions:
+  contents: read
+env: { NEW: 578ae1d69258da05749c873b313a9b3416d5aa7c, OLD: eb6a87ba38d3586cd1331ca6ea54a3f2a403b2f9 }
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 578ae1d69258da05749c873b313a9b3416d5aa7c, path: llvm, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: eb6a87ba38d3586cd1331ca6ea54a3f2a403b2f9, path: old, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq
+      - name: Lint
+        run: cd llvm/tools/tenant-vm/lower-guest && cargo --version && cargo fmt --check && cargo clippy --locked --all-targets -q -- -D warnings
+      - name: Compiler, from source
+        run: |
+          cmake -S llvm -B cc -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > cc.log 2>&1 || { tail -30 cc.log; exit 1; }
+          cmake --build cc --target oreslang-llvmc > cc.log 2>&1 || { grep -E 'error' cc.log | head -20; exit 1; }
+      - name: Every tenant VM test target
+        run: |
+          cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc \
+            -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19
+          cmake --build build -j 4 > build.log 2>&1 || { tail -30 build.log; exit 1; }
+      - name: The same guests from the Python tool
+        run: |
+          RT=$(sed -n 's/^WASM_RT_INCLUDE:PATH=//p' build/CMakeCache.txt); X=old/src/main/cpp/oreslang/runtime/TenantVmGuestAbi.h; cmp $X llvm/src/main/cpp/oreslang/runtime/TenantVmGuestAbi.h; same=0; all=0
+          one() { # name input options
+            n=$1; i=$2; shift 2; all=$((all+1))
+            python3 old/tools/tenant-vm/lower_guest.py $i --out py/$n --include old/src/main/cpp --adapter old/tools/tenant-vm/guest_adapter.c --wasm-rt-include $RT \
+              --compiler $PWD/cc/oreslang-llvmc --clang $(command -v clang) --wasm-clang /usr/bin/clang-19 --wasm-ld /usr/bin/wasm-ld-19 --wat2wasm $(command -v wat2wasm) --wasm2c $(command -v wasm2c) "$@" > /dev/null
+            if cmp py/$n/guest.so build/lowered/$n/guest.so && diff <(jq -S . py/$n/manifest.json) <(jq -S . build/lowered/$n/manifest.json); then same=$((same+1)); else echo "DIFFERS $n"; fi; }
+          T=llvm/tests/tenant-vm/lowered
+          for a in counter doubler spin recurse work fleet misordered pair; do one atto_$a $T/atto/$a.atto; done
+          one atto_pair_fault $T/atto/pair.atto --test-define ORES_VM_TEST_COMMIT_FAULT_ON=77
+          one atto_pair_unsafe $T/atto/pair.atto --test-define ORES_VM_TEST_COMMIT_FAULT_ON=77 --test-define ORES_VM_TEST_UNSAFE_COMMIT=1
+          one hostile_bounds $T/hostile.wat --mode bounds; one hostile_guard $T/hostile.wat --mode guard
+          one speculation $T/speculation.wat; one speculation_mispredicted $T/speculation.wat --test-define ORES_VM_TEST_MISPREDICT=1
+          one speculation_unclamped $T/speculation.wat --test-define ORES_VM_TEST_MISPREDICT=1 --test-define ORES_VM_TEST_NO_CLAMP=1
+          echo "identical libraries and manifests: $same of $all"; [ $same = $all ]
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: ctest --test-dir build --no-tests=error --output-on-failure -j2 | grep -vE '^ +Start'
+      - name: Admission test output
+        if: ${{ !cancelled() }}
+        run: ctest --test-dir build -V -R '^tenant_vm_admission_test$' | grep -E 'refused|accepted|ADMISSION|FAIL'
