@@ -14,17 +14,17 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 58d33cffae34568583913c1240bd9951e483320f, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 61879fb6e8472cedf0fda509ce8c10038b049301, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: 6612bddeff0a7f0fdb86c60c5c43adb58fc13e81, path: rs, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.cranelift, ref: b4e68eeba86505897e70ce1cc9317ea1faec1d04, path: cranelift, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.cranelift, ref: 08db24e87bb91f50024d059cc07fbeef064fea53, path: cranelift, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.net, ref: 19ce21006fa589b2cf5ccfe17a600d24e52ff5f8, path: net, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.net, ref: b8d7170e2083f30f735230821ecce42829843c2a, path: net, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.java, ref: 4ea700c59865bb36f0e15749ba9fac12448e54a0, path: java, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.java, ref: ac13dffece0e094292c98a1f827fbbd7ae7887cf, path: java, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.graal, ref: ca97c19bffcd2362b5a6aade76e9d82c4a22e1fc, path: g, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.graal, ref: d69c22a69aad5271dd4cf6a37a4ee322b0fe43ee, path: g, persist-credentials: false }
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with: { dotnet-version: '10.0.100' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake libssl-dev jq zlib1g-dev
@@ -35,6 +35,7 @@ jobs:
           cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_REQUIRE_TLS=ON -DTENANT_VM_ASSEMBLY=ON \
             -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm
           cmake --build build -j 4 > build.log 2>&1 || { grep -E 'error|REFUSED|\*\*\*' build.log | head -20; exit 1; }
+          if [ ${{ matrix.host }}-${{ matrix.guests }} = rust-llvm ]; then ctest --test-dir build -j 2 --output-on-failure; fi
           objdump -d --no-show-raw-insn build/assembly/cranelift/atto_programs/guest.so | head -60
       - name: Hosts
         run: |
