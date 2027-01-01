@@ -1,0 +1,30 @@
+name: claude-rebind-library
+on: { push: { branches: ["mirror/claude-rebind-library"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+env: { CARGO_TERM_COLOR: never, JAVA: 61bd55e6b5e0c95712a4f9c550e021a3f6a17c27, GRAAL: 1912cdd7041aecec18da2ab122bf678311a2a5ef, LLVM: a5ccb0fd842ac2626c45404f57f45a1120b6ea74, CRANELIFT: 069537cfac95cbd442e6e11c671578b47377311e, NET: ec97de69eb0f9c59aefb6a761e366f465322417d, RS: b3c7e1e01efb25c144b6b7069a2d548505441ef6 }
+jobs:
+  guests:
+    name: "${{ matrix.b }} ${{ matrix.side }}"
+    strategy:
+      fail-fast: false
+      matrix: { b: [java, graal, llvm-nominal, cranelift, net, rs, rs-nominal], side: [head, base] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-common-source, ref: "${{ matrix.side == 'head' && '260d8b6dec1ffaf0b76409e783763970172fb555' || '205d0bcea55fcaebf8821e43d91af651e493ee78' }}", path: common, persist-credentials: false }
+      - if: matrix.b == 'java' || matrix.b == 'graal'
+        uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: { version: '25.3', java-version: '25', distribution: graalvm }
+      - if: matrix.b == 'net'
+        uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - env: { B: "${{ matrix.b }}", SIDE: "${{ matrix.side }}" }
+        run: bash run.sh $B $SIDE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.b }}-${{ matrix.side }}", path: out }
