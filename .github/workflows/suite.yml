@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && 'f470f62e2da76f5a496d122b9d3d8331e2bda9f5' || '016202a92fb5fdb745b928898e1a9bda85fa2a6e' }}", persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && '241f58ac2377a2bfbeec1a342ab726950dedb929' || '4d4abd44cd389b3696699690034b5dc195284479' }}", persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: '24' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 llvm-19-dev lld-19 libclang-rt-19-dev >/dev/null
@@ -19,7 +19,7 @@ jobs:
         shell: bash
         env: { SHARD: "${{ matrix.shard }}" }
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           mkdir -p out
           export CC=clang-19 CXX=clang++-19 PATH=/usr/lib/llvm-19/bin:$PATH
           cmake -S . -B b -DCMAKE_BUILD_TYPE=Release -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > out/build.log 2>&1 && cmake --build b -j4 >> out/build.log 2>&1
@@ -30,7 +30,7 @@ jobs:
           git ls-files '*.test.mjs' | awk -v i=$SHARD '(NR-1)%4==i' > out/files
           timeout 900 node --test $(cat out/files) > out/node.log 2>&1; echo "node $?" | tee -a out/status
           { grep -E '^[[:space:]]*✖ ' out/node.log | grep -v 'failing tests:' | sed -E 's/^[[:space:]]*✖ //; s/ \([0-9.]+m?s\)$//'; grep -E '^[[:space:]]*not ok [0-9]+ - ' out/node.log | sed -E 's/^[[:space:]]*not ok [0-9]+ - //'; } | sort -u | sed 's/^/node:/' >> out/fail.txt
-          cat out/fail.txt
+          cat out/fail.txt; grep -q "^build 0" out/status
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with: { name: "${{ matrix.side }}-${{ matrix.shard }}", path: out/, retention-days: 3 }
