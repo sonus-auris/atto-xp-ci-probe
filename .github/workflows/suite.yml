@@ -1,0 +1,77 @@
+name: "claude java 4191 and conformance 2578"
+on:
+  push:
+    branches: ["mirror/claude-fwd-loan-4191"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [head, main]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+        include:
+          - { side: head, ref: 4e05d35efdf57733cd0ac95c7f65dd0935f49e99 }
+          - { side: main, ref: fed169e426fe69544c15e943a6fb5477356197cc }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.java
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: graalvm
+          java-version: '25'
+      - name: Run this shard's classes
+        shell: bash
+        run: |
+          set -uo pipefail
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}" || exit 1
+          mkdir -p out
+          (cd src/test/java && find . -name '*Test.java' -o -name 'Test*.java' -o -name '*Tests.java' -o -name '*TestCase.java') | sed 's|^\./||' | LC_ALL=C sort -u | awk -v s=${{ matrix.shard }} 'NR % 8 == s' > out/classes.txt
+          wc -l out/classes.txt
+          for n in 1 2 3; do mvn -B -ntp -q test-compile 2>&1 | tail -40 && break; [ $n = 3 ] && exit 1; sleep 15; done
+          timeout 2700 mvn -B -ntp -Dstyle.color=never -Dmaven.test.failure.ignore=true -Dsurefire.failIfNoSpecifiedTests=false -Dsurefire.includesFile="$PWD/out/classes.txt" surefire:test 2>&1 | head -c 100000000 > mvn.log
+          echo "mvn=${PIPESTATUS[0]}" | tee out/rc
+          grep -aE '^\[(ERROR|WARNING|INFO)\] Tests run: [0-9]+, F[^-]*$' mvn.log | tail -1
+          tail -c 200000 mvn.log > out/mvn-tail.log
+          perl -0ne 'my $f=$_; while($f=~/<testcase name="([^"]*)" classname="([^"]*)"[^>]*?(?:\/>|>(.*?)<\/testcase>)/sg){my($n,$c,$b)=($1,$2,$3//"");print "$c#$n\t".($b=~/<(failure|error)/?"FAIL":$b=~/<skipped/?"SKIP":"PASS")."\n"}' target/surefire-reports/TEST-*.xml | LC_ALL=C sort -u > out/tests.tsv
+          cut -f2 out/tests.tsv | sort | uniq -c
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.side }}-${{ matrix.shard }}
+          path: out/
+          retention-days: 3
+  conformance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { side: head, ref: ce28f1b8990830d4081ff7e341814835e8a7f745 }
+          - { side: main, ref: b35cf247913520634e1bf8bf2be173e3f9ff0f34 }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-platform-conformance, ref: "${{ matrix.ref }}", persist-credentials: false, fetch-depth: 0 }
+      - name: Repository tests
+        shell: bash
+        run: |
+          set -uo pipefail
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}" || exit 1
+          mkdir -p out
+          python3 bin/validate_implicit_argument_borrow.py && python3 tests/implicit_argument_borrow_validator_smoke.py || exit 1
+          ls tests/*.test.mjs | xargs -P 4 -I{} bash -c 'timeout 300 node --test {} > /dev/null 2>&1; echo "{} $?"' | LC_ALL=C sort > out/node.txt
+          for t in tests/*.rs; do rustc --edition=2021 --test $t -o /tmp/t > /dev/null 2>&1 && { timeout 300 /tmp/t > /dev/null 2>&1; echo "$t $?"; } || echo "$t nobuild"; done > out/rust.txt
+          cat out/node.txt out/rust.txt | awk '{print $2}' | sort | uniq -c; grep -v ' 0$' out/*.txt || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: "conf-${{ matrix.side }}", path: out/, retention-days: 3 }
