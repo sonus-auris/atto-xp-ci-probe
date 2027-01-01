@@ -16,7 +16,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: dcd6777a9d05199eda40fe9407fc2296ad997f27, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: e77694634f8bb404e25c28ee6cf3faeb628b64b3, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: ed4bef09a93afc53c9d8f2aa8684e5767a04fe40, path: rs, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev && sudo sysctl -w vm.mmap_rnd_bits=28
@@ -46,7 +46,7 @@ jobs:
             export ASAN_OPTIONS=detect_leaks=0; build/tenant_vm_test; build/tenant_vm_lowered_test build/lowered; build/tenant_vm_types_test llvm/tests/tenant-vm/typed-frames.tsv; fi
       - name: Kills and commits, 30 runs
         run: |
-          p=0; for i in $(seq 30); do ok=1; for c in kills_never_part_the_state_from_its_messages a_held_message_has_its_place_in_the_mailbox a_held_message_can_outlive_its_target a_service_hears_its_tenant_and_answers a_service_belongs_to_the_host requests_count_until_they_are_finished no_tenant_holds_up_the_others_at_a_service a_tenant_ends_with_its_requests services_under_stress; do ASAN_OPTIONS=detect_leaks=0 timeout 120 build/tenant_vm_test $c > run.log 2>&1 || { ok=0; grep -vE "OK|RUN" run.log | head -20; }; done; p=$((p+ok)); done; echo "commits and services passed $p of 30"; [ $p = 30 ]
+          p=0; for i in $(seq 30); do ok=1; for c in kills_never_part_the_state_from_its_messages a_held_message_has_its_place_in_the_mailbox a_held_message_can_outlive_its_target a_service_hears_its_tenant_and_answers a_service_belongs_to_the_host requests_count_until_they_are_finished an_answer_takes_its_requests_place a_service_lets_go_of_its_context no_tenant_holds_up_the_others_at_a_service a_tenant_ends_with_its_requests services_under_stress; do ASAN_OPTIONS=detect_leaks=0 timeout 120 build/tenant_vm_test $c > run.log 2>&1 || { ok=0; grep -vE "OK|RUN" run.log | head -20; }; done; p=$((p+ok)); done; echo "commits and services passed $p of 30"; [ $p = 30 ]
       - name: Typed suite, 20 runs
         if: matrix.build == 'plain' && !cancelled()
         run: |
