@@ -1,0 +1,124 @@
+name: Files for tenants, from every host
+on:
+  push:
+    branches: ['ci/tenant-files-hosts']
+permissions:
+  contents: read
+jobs:
+  hosts:
+    strategy:
+      fail-fast: false
+      matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 777a163a5ef17ce650d1836042d22b207711e67a, path: llvm, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.rs, ref: ed4bef09a93afc53c9d8f2aa8684e5767a04fe40, path: rs, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.net, ref: 2b5aee4c6ba6b51b7a8b205076c5523dbe620405, path: net, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: d114e170074af85f364eeed1cc5df14376192d04, path: cranelift, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.java, ref: cbe2f8fc7f0adc0b10cbfdf8d01951283084eb97, path: java, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev
+      - name: Compilers, from source
+        run: |
+          cmake -S llvm -B cc -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > cc.log 2>&1 || { tail -30 cc.log; exit 1; }
+          cmake --build cc --target oreslang-llvmc > cc.log 2>&1 || { grep -E 'error' cc.log | head -20; exit 1; }
+          cargo build --locked -q --release --manifest-path rs/nominal/wasm/Cargo.toml
+      - name: Core and guests
+        run: |
+          cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc \
+            -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19
+          cmake --build build -j 4 --target tenant_vm_atto_suite tenant_vm_typed_suite tenant_vm_hostile_suite > build.log 2>&1 || { tail -30 build.log; exit 1; }
+          (cd llvm/tools/tenant-vm/lower-guest && cargo fmt --check && cargo clippy --locked --all-targets -q -- -D warnings && cargo test --locked -q && cargo build --release --locked -q)
+          mkdir bin; ln -s $PWD/cc/oreslang-llvmc $PWD/rs/nominal/wasm/target/release/atto-nominal-wasm $PWD/llvm/tools/tenant-vm/lower-guest/target/release/atto-lower-guest bin/
+          ln -s /usr/bin/clang-19 bin/clang; ln -s /usr/bin/wasm-ld-19 bin/wasm-ld
+      - name: Hosts
+        run: |
+          S=verification/Atto.Net.TenantVmHostileSuite
+          (cd net/$S && dotnet build -c Release -v q -o ../../../o-net && dotnet publish -c Release -v q -o ../../../o-aot -p:PublishAot=true -p:TreatWarningsAsErrors=false)
+          (cd net/tools/Atto.Net.TenantRun && dotnet build -c Release -v q -o ../../../r-net && dotnet publish -c Release -v q -o ../../../r-aot -p:PublishAot=true)
+          export TENANT_VM_LIB_DIR=$PWD/build/libtenantvm
+          for d in native/tenancy verification/tenant-vm-hostile-suite; do (cd cranelift/$d && cargo fmt --check && cargo clippy --all-targets --locked -q -- -D warnings && cargo build --release --locked -q); done
+          if [ $(uname -m) = x86_64 ]; then a=x64; sum=e0be791c8fda4d03b6b0a0cb824fef3149736170057b3a515252b44419606af0; else a=aarch64; sum=b4580d9f223d0a4b3a1757e58b18ff4c1db950e67e105fc5cb741457d2384a71; fi
+          curl -fsSL -o graal.tgz https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-25.0.2/graalvm-community-jdk-25.0.2_linux-${a}_bin.tar.gz
+          echo "$sum  graal.tgz" | sha256sum -c; mkdir graal && tar -xzf graal.tgz -C graal --strip-components=1
+          V=java/verification/tenant-vm-hostile-suite
+          graal/bin/javac --release 22 -Xlint:all,-restricted,-try -Werror -d classes java/src/main/java/dev/atto/tenancy/*.java $V/*.java
+          for m in AttoSuite HostileSuite FilesSuite dev.atto.tenancy.TenantRun; do graal/bin/native-image -cp classes -H:+UnlockExperimentalVMOptions -H:ConfigurationFileDirectories=$PWD/$V --enable-native-access=ALL-UNNAMED $m ni-$m > ni.log 2>&1 || { tail -30 ni.log; exit 1; }; done
+      - name: Suites, 10 runs in each host
+        run: |
+          L=$PWD/build/libtenantvm/libtenantvm.so; G=$PWD/build/lowered; A=$PWD/llvm/tests/tenant-vm/atto-suite; bad=0; HG=$G/hostile_bounds; D=$(jq -r .sha256 $HG/manifest.json)
+          sed 's/5 12 10 10/5 12 10 11/' $A/cases.tsv > wrong-cases.tsv; sed 's/"count":3012/"count":3013/' $A/typed-cases.tsv > wrong-typed-cases.tsv
+          for t in cases typed-cases; do ! cmp -s $A/$t.tsv wrong-$t.tsv; done
+          J="graal/bin/java --enable-native-access=ALL-UNNAMED -cp classes"
+          atto() { case $1 in
+            c) build/tenant_vm_atto_suite $G $2;;
+            net-jit) dotnet o-net/Atto.Net.TenantVmHostileSuite.dll atto $L $G $2;;
+            net-aot) o-aot/Atto.Net.TenantVmHostileSuite atto $L $G $2;;
+            rust) cranelift/verification/tenant-vm-hostile-suite/target/release/atto-suite $G $2;;
+            java) $J AttoSuite $L $G $2;;
+            java-native) ./ni-AttoSuite $L $G $2;; esac; }
+          hostile() { H="$HG/guest.so $D llvm/tests/tenant-vm/hostile-suite/cases.tsv"; case $1 in
+            c) ctest --test-dir build --no-tests=error -R '^tenant_vm_hostile_suite$';;
+            net-jit) dotnet o-net/Atto.Net.TenantVmHostileSuite.dll $L $H;;
+            net-aot) o-aot/Atto.Net.TenantVmHostileSuite $L $H;;
+            rust) cranelift/verification/tenant-vm-hostile-suite/target/release/tenant-vm-hostile-suite $H;;
+            java) $J HostileSuite $L $H;;
+            java-native) ./ni-HostileSuite $L $H;; esac; }
+          files() { case $1 in
+            net-jit) dotnet o-net/Atto.Net.TenantVmHostileSuite.dll files $L $G;;
+            net-aot) o-aot/Atto.Net.TenantVmHostileSuite files $L $G;;
+            rust) cranelift/verification/tenant-vm-hostile-suite/target/release/files-suite $G;;
+            java) $J FilesSuite $L $G;;
+            java-native) ./ni-FilesSuite $L $G;; esac; }
+          export -f atto hostile files; export L G J HG D
+          many() { # name, command
+            local n=$1 pass=0; shift; for i in $(seq 10); do if timeout 120 bash -c "$*" > run.log 2>&1; then pass=$((pass+1)); else echo "$n run $i failed"; grep -v ' ok$' run.log | tail -15; fi; done
+            echo "$n passed $pass of 10: $(tail -1 run.log)"; [ $pass = 10 ] || bad=1; }
+          for h in c net-jit net-aot rust java java-native; do
+            many "$h hostile" hostile $h
+            [ $h = c ] || many "$h files" files $h
+            for t in cases typed-cases; do
+              many "$h $t" atto $h $A/$t.tsv
+              if timeout 60 bash -c "atto $h wrong-$t.tsv" > run.log 2>&1; then echo "$h ACCEPTED A WRONG TABLE"; bad=1; else echo "$h refused a wrong $t: $(grep -m1 FAIL run.log)"; fi
+            done
+          done; [ $bad = 0 ]
+      - name: Both tables through each command, tools found in PATH
+        if: '!cancelled()'
+        run: |
+          export PATH=$PWD/bin:$PATH; L=$PWD/build/libtenantvm/libtenantvm.so; A=$PWD/llvm/tests/tenant-vm/atto-suite; bad=0
+          check() { # name, command
+            n=$1; shift; echo "== $n"; $A/check-run-command.sh "$@" || bad=1
+            ATTO_SUITE_CASES=$A/typed-cases.tsv $A/check-run-command.sh "$@" -- --typed-compiler atto-nominal-wasm || bad=1
+            if ATTO_SUITE_CASES=$PWD/wrong-typed-cases.tsv $A/check-run-command.sh "$@" -- --typed-compiler atto-nominal-wasm > wrong.log; then echo "$n ACCEPTED A WRONG TABLE"; bad=1; else echo "$n refused a wrong table: $(grep -m1 FAIL wrong.log)"; fi; }
+          check net-jit dotnet r-net/atto-tenant-run.dll --core $L 2> /dev/null; check net-aot r-aot/atto-tenant-run --core $L 2> /dev/null
+          check rust cranelift/native/tenancy/target/release/atto-tenant-run 2> /dev/null
+          check java graal/bin/java --enable-native-access=ALL-UNNAMED -cp classes dev.atto.tenancy.TenantRun --core $L 2> /dev/null; check java-native ./ni-dev.atto.tenancy.TenantRun --core $L 2> /dev/null
+          left=$(find /tmp -maxdepth 1 \( -name 'atto-tenant-run-*' -o -name 'tenant-vm-lower-*' \) | wc -l); echo "left in the temporary folder: $left"; [ $left = 0 ] && [ $bad = 0 ]
+      - name: Files through each command
+        if: '!cancelled()'
+        run: |
+          export PATH=$PWD/bin:$PATH; L=$PWD/build/libtenantvm/libtenantvm.so; C=$PWD/llvm/tests/tenant-vm/lowered/typed/copier.atto; R=$PWD; bad=0
+          check() { # name, command
+            local n=$1; shift; local d=$R/files-$n; mkdir -p $d/in/private $d/out; cd $d; echo hello > in/a.txt; echo secret > in/private/key.txt
+            run() { # file to read, options
+              local from=$1; shift
+              timeout 60 "${cmd[@]}" --kind 1 --files 0 "$@" $C 'init:[{"ActorRef": 0}]' "{\"from\":\"$from\",\"to\":\"out/r.txt\"}" -- --typed-compiler atto-nominal-wasm --scratch-bytes 131072 > run.log 2>&1; }
+            cmd=("$@")
+            is() { if [ "$(cat out/r.txt 2>/dev/null)" = "$2" ]; then echo "$n: $1 ok"; else echo "$n FAIL: $1, got '$(cat out/r.txt 2>/dev/null)'"; tail -5 run.log; bad=1; fi; rm -f out/r.txt; }
+            run in/a.txt --allow-read=in --allow-write=out; is "copies an allowed file" hello
+            run in/private/key.txt --allow-read=in --deny-read=in/private --allow-write=out; is "a denied file" permission_denied
+            run in/private/KEY.txt --allow-read=in --deny-read=in/private/key.txt --allow-write=out; is "a denied name in capitals" permission_denied
+            run ../files-$n/in/a.txt --allow-read --allow-write; is "a path with .." invalid_path
+            run in/a.txt --allow-write=out; is "nothing allowed to read" permission_denied
+            run in/a.txt --allow-read=in; is "nothing allowed to write" ""
+            cd $R; }
+          check net-jit dotnet $R/r-net/atto-tenant-run.dll --core $L; check net-aot $R/r-aot/atto-tenant-run --core $L
+          check rust $R/cranelift/native/tenancy/target/release/atto-tenant-run
+          check java $R/graal/bin/java --enable-native-access=ALL-UNNAMED -cp $R/classes dev.atto.tenancy.TenantRun --core $L; check java-native $R/ni-dev.atto.tenancy.TenantRun --core $L
+          [ $bad = 0 ]
