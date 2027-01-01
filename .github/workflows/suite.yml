@@ -1,5 +1,5 @@
-name: "claude-rs-try"
-on: { push: { branches: ["mirror/claude-rs-try"] } }
+name: "claude-rs-try-2"
+on: { push: { branches: ["mirror/claude-rs-try-2"] } }
 permissions: { contents: read }
 concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
 env: { RUST_MIN_STACK: "16777216", CARGO_TERM_COLOR: never }
