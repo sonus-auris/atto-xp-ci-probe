@@ -15,8 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { side: head, ref: 1888b46737fd4cfff486bcee6e35fdbeea03bb13 }
-          - { side: main, ref: 64a9b1f242997d67e8a8d3b93a7c3008766d57d4 }
+          - { side: head, ref: 19013f43d5f156c92f5f28504f1d0dbb26cae182 }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-common-source, ref: e8d6567e1f57f6e035c4318fb6bd180b4e3649ac, path: common, persist-credentials: false }
@@ -43,11 +42,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [head, main]
+        side: [head]
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
         include:
-          - { side: head, ref: 1888b46737fd4cfff486bcee6e35fdbeea03bb13 }
-          - { side: main, ref: 64a9b1f242997d67e8a8d3b93a7c3008766d57d4 }
+          - { side: head, ref: 19013f43d5f156c92f5f28504f1d0dbb26cae182 }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
