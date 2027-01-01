@@ -1,0 +1,36 @@
+name: "claude conformance call-site mut"
+on:
+  push:
+    branches: ["mirror/claude-conf-mut"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [head, main]
+        shard: [0, 1, 2, 3]
+        include:
+          - { side: head, ref: dafdea5efcfb5574f6fbee8a029e0e0ae1d8478b }
+          - { side: main, ref: fa2979f10240d8f2f872377ed1fcea67d5b82868 }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-platform-conformance, ref: "${{ matrix.ref }}", persist-credentials: false }
+      - name: Tests
+        shell: bash
+        run: |
+          set +e -uo pipefail
+          test "$(git rev-parse HEAD)" = "${{ matrix.ref }}" || exit 1
+          mkdir -p out; node --version
+          ls tests/*.test.mjs | LC_ALL=C sort | awk 'NR % 4 == ${{ matrix.shard }}' > out/files.txt
+          while read -r f; do timeout 300 node --test --test-reporter=tap "$f" > one.log 2>&1; rc=$?; echo "$f $rc $(grep -E '^# pass' one.log | tail -1) $(grep -E '^# fail' one.log | tail -1)"; done < out/files.txt > out/results.txt
+          if [ ${{ matrix.shard }} = 0 ]; then
+            for t in tests/borrow_checker_matrix_v1.rs bin/run_borrow_checker_matrix.rs; do rustc --edition 2021 --test $t -o t.bin && ./t.bin | tail -1 | sed "s|^|$t |" ; done | sed 's/; finished.*//' >> out/results.txt
+          fi
+          awk '$2==0' out/results.txt | wc -l; awk '$2!=0' out/results.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: "${{ matrix.side }}-${{ matrix.shard }}", path: out/, retention-days: 3 }
