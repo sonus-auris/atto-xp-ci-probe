@@ -1,0 +1,63 @@
+name: "claude-llvm-callmut-2"
+on: { push: { branches: ["mirror/claude-llvm-callmut-2"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { side: [head], shard: [0, 1, 2, 3] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && '69fac3133d44173e4b5c04c08e5fec2b9d2555be' || '4f9e25bd9d84fd667514b5f09c455256d318c451' }}", persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: '24' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 llvm-19-dev lld-19 libclang-rt-19-dev >/dev/null
+      - name: Build and test
+        shell: bash
+        env: { SHARD: "${{ matrix.shard }}" }
+        run: |
+          set +e -uo pipefail
+          mkdir -p out
+          export CC=clang-19 CXX=clang++-19 PATH=/usr/lib/llvm-19/bin:$PATH
+          cmake -S . -B b -DCMAKE_BUILD_TYPE=Release -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > out/build.log 2>&1 && cmake --build b -j4 >> out/build.log 2>&1
+          echo "build $?" | tee out/status; grep -E "error:" out/build.log | head
+          timeout 2400 ctest --test-dir b -I "$((SHARD+1)),,4" -j4 --timeout 300 --output-on-failure > out/ctest.log 2>&1; echo "ctest $?" | tee -a out/status
+          grep -E "tests passed" out/ctest.log | tee -a out/status
+          sed 's/^[0-9]*://' b/Testing/Temporary/LastTestsFailed.log 2>/dev/null | sort -u | sed 's/^/ctest:/' > out/fail.txt
+          git ls-files '*.test.mjs' | awk -v i=$SHARD '(NR-1)%4==i' > out/files
+          timeout 900 node --test $(cat out/files) > out/node.log 2>&1; echo "node $?" | tee -a out/status
+          { grep -E '^[[:space:]]*✖ ' out/node.log | grep -v 'failing tests:' | sed -E 's/^[[:space:]]*✖ //; s/ \([0-9.]+m?s\)$//'; grep -E '^[[:space:]]*not ok [0-9]+ - ' out/node.log | sed -E 's/^[[:space:]]*not ok [0-9]+ - //'; } | sort -u | sed 's/^/node:/' >> out/fail.txt
+          if [ "$SHARD" = 0 ]; then
+            export CARGO_TARGET_DIR=$RUNNER_TEMP/ft; cargo test --no-fail-fast --manifest-path frontend/Cargo.toml > out/frontend.log 2>&1; echo "frontend $?" | tee -a out/status; grep -E "^test .*FAILED" out/frontend.log | sort -u | sed "s/^/cargo:/" >> out/fail.txt
+            cargo build -q --manifest-path frontend/Cargo.toml --bin attoc && ATTOC=$CARGO_TARGET_DIR/debug/attoc node frontend/tests/copy_modes_guest.mjs > out/copy.log 2>&1; echo "copy_modes $?" | tee -a out/status
+          fi
+          cat out/fail.txt; grep -q "^build 0" out/status
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: "${{ matrix.side }}-${{ matrix.shard }}", path: out/, retention-days: 3 }
+  guests:
+    strategy: { fail-fast: false, matrix: { side: [head, base] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && '69fac3133d44173e4b5c04c08e5fec2b9d2555be' || '4f9e25bd9d84fd667514b5f09c455256d318c451' }}", persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 llvm-19-dev lld-19 libclang-rt-19-dev >/dev/null
+      - name: Build the compiler and run the guest drivers
+        shell: bash
+        run: |
+          set +e -uo pipefail
+          mkdir -p out
+          export CC=clang-19 CXX=clang++-19 PATH=/usr/lib/llvm-19/bin:$PATH
+          cmake -S . -B b -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > out/build.log 2>&1 && cmake --build b --target oreslang-llvmc -j4 >> out/build.log 2>&1
+          echo "build $?" | tee out/status
+          C=$PWD/b/oreslang-llvmc; L=/usr/bin/clang-19
+          rustc --edition=2021 -O tests/rust_native_e2e.rs -o e2e && ./e2e $C $L > out/rust_e2e.log 2>&1; echo "rust_e2e $?" | tee -a out/status; tail -5 out/rust_e2e.log
+          for t in pointer_int_native_e2e guard_native_e2e; do python3 tests/$t.py --compiler $C --clang $L > out/$t.log 2>&1; echo "$t $?" | tee -a out/status; tail -3 out/$t.log; done
+          grep -q "^build 0" out/status
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: "guests-${{ matrix.side }}", path: out/, retention-days: 3 }
