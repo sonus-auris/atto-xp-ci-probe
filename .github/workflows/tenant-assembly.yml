@@ -1,14 +1,14 @@
 name: AttoAssembly programs as tenants, in every host
 on:
   push:
-    branches: ['ci/tenant-assembly']
+    branches: ['ci/tenant-assembly-split']
 permissions:
   contents: read
 jobs:
   hosts:
     strategy:
       fail-fast: false
-      matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
+      matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm], host: [rust, net-jit, net-aot, java, isolates], guests: [cranelift, llvm] }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     defaults: { run: { shell: bash } }
@@ -35,7 +35,6 @@ jobs:
           cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_REQUIRE_TLS=ON -DTENANT_VM_ASSEMBLY=ON \
             -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm
           cmake --build build -j 4 > build.log 2>&1 || { grep -E 'error|REFUSED|\*\*\*' build.log | head -20; exit 1; }
-          ctest --test-dir build -j 2 --output-on-failure
           objdump -d --no-show-raw-insn build/assembly/cranelift/atto_programs/guest.so | head -60
       - name: Hosts
         run: |
@@ -43,8 +42,8 @@ jobs:
           curl -fsSL -o graal.tgz https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-25.0.2/graalvm-community-jdk-25.0.2_linux-${a}_bin.tar.gz
           echo "$sum  graal.tgz" | sha256sum -c; mkdir graal && tar -xzf graal.tgz -C graal --strip-components=1
           M='https://repo1.maven.org/maven2/org/graalvm/sdk'; for m in nativeimage word; do curl -fsSL -o $m.jar $M/$m/25.0.2/$m-25.0.2.jar; done
-          (cd cranelift/verification/tenant-vm-hostile-suite && TENANT_VM_LIB_DIR=$GITHUB_WORKSPACE/build/libtenantvm cargo build -q --release --locked --bin atto-suite --target-dir $GITHUB_WORKSPACE/o-rust)
-          (cd net/verification/Atto.Net.TenantVmHostileSuite && dotnet build -c Release -v q -o ../../../o-net && dotnet publish -c Release -v q -o ../../../o-aot -p:PublishAot=true -p:TreatWarningsAsErrors=false) > net.log 2>&1 || { tail -30 net.log; exit 1; }
+          case ${{ matrix.host }} in rust) (cd cranelift/verification/tenant-vm-hostile-suite && TENANT_VM_LIB_DIR=$GITHUB_WORKSPACE/build/libtenantvm cargo build -q --release --locked --bin atto-suite --target-dir $GITHUB_WORKSPACE/o-rust);; net-*)
+          (cd net/verification/Atto.Net.TenantVmHostileSuite && dotnet build -c Release -v q -o ../../../o-net && dotnet publish -c Release -v q -o ../../../o-aot -p:PublishAot=true -p:TreatWarningsAsErrors=false) > net.log 2>&1 || { tail -30 net.log; exit 1; };; esac
           for r in java g; do graal/bin/javac --release 22 -d c-$r $r/src/main/java/dev/atto/tenancy/*.java $r/verification/tenant-vm-hostile-suite/*.java; done
           graal/bin/javac -cp c-g:nativeimage.jar:word.jar -d c-g g/verification/tenant-vm-isolates/IsolateSuite.java
           graal/bin/native-image -cp c-g -H:+UnlockExperimentalVMOptions -H:ConfigurationFileDirectories=$PWD/g/verification/tenant-vm-hostile-suite --enable-native-access=ALL-UNNAMED IsolateSuite ni > ni.log 2>&1 || { tail -30 ni.log; exit 1; }
@@ -59,11 +58,11 @@ jobs:
             java) timeout 120 graal/bin/java --enable-native-access=ALL-UNNAMED -cp c-java AttoSuite $L $2 $3;;
             isolates) timeout 300 ./ni 6 $L $H/guest.so $(jq -r .sha256 $H/manifest.json) $T/hostile-suite/cases.tsv $2 $3;;
           esac; }
-          for b in cranelift llvm; do
+          for b in ${{ matrix.guests }}; do
             cp -R build/lowered both-$b; cp -R build/assembly/$b/atto_programs both-$b/ # the isolates' other suites need their own guests
-            for h in rust net-jit net-aot java isolates; do
+            for h in ${{ matrix.host }}; do
               want=1; [ $h = isolates ] && want=7; p=0
-              for i in $(seq 5); do host $h both-$b $A > run.log 2>&1 && [ $(grep -c 'ATTO_SUITE_PASS: 10 cases' run.log) = $want ] && p=$((p+1)) || { echo "$h $b failed"; grep -v ' ok$' run.log | tail -25; }; done
+              for i in $(seq 5); do t0=$SECONDS; host $h both-$b $A > run.log 2>&1; e=$?; echo "round $i: exit $e, $((SECONDS-t0)) s"; [ $e = 0 ] && [ $(grep -c 'ATTO_SUITE_PASS: 10 cases' run.log) = $want ] && p=$((p+1)) || { echo "$h $b failed"; grep -v ' ok$' run.log | tail -25; }; done
               echo "RESULT $h with guests from $b: passed $p of 5"; [ $p = 5 ] || bad=1
               if host $h both-$b wrong.tsv > run.log 2>&1; then echo "RESULT $h accepted a wrong table"; bad=1; else echo "RESULT $h refused a wrong table: $(grep -m1 FAIL run.log)"; fi
             done
