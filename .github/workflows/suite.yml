@@ -6,12 +6,12 @@ jobs:
   test:
     strategy:
       fail-fast: false
-      matrix: { side: [head], shard: [0, 1, 2, 3] }
+      matrix: { side: [head, base], shard: [0, 1, 2, 3] }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && '69fac3133d44173e4b5c04c08e5fec2b9d2555be' || '4f9e25bd9d84fd667514b5f09c455256d318c451' }}", persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && '1e68774840895898e05716bd7934465016a8ccc5' || '5129e45896a7f960e57dba126d6dba64d4e4bc49' }}", persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: '24' }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 llvm-19-dev lld-19 libclang-rt-19-dev >/dev/null
@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && '69fac3133d44173e4b5c04c08e5fec2b9d2555be' || '4f9e25bd9d84fd667514b5f09c455256d318c451' }}", persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && '1e68774840895898e05716bd7934465016a8ccc5' || '5129e45896a7f960e57dba126d6dba64d4e4bc49' }}", persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 llvm-19-dev lld-19 libclang-rt-19-dev >/dev/null
       - name: Build the compiler and run the guest drivers
         shell: bash
