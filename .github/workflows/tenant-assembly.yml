@@ -1,86 +1,24 @@
-name: Tenant VM conformance cases, in every host
+name: Branch predictor flush, feasibility
 on:
   push:
-    branches: ['ci/tenant-conformance']
+    branches: ['ci/tenant-predictor-flush']
 permissions:
   contents: read
 jobs:
-  hosts:
+  module:
     strategy:
       fail-fast: false
       matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 10
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 2ba3a51dac4bd9c40a26eea60af686e0a54cd05c, path: llvm, persist-credentials: false }
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.rs, ref: 31db67015771a47966999007be052df2aa453dd0, path: rs, persist-credentials: false }
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.cranelift, ref: 9508a21cf17d45cd67eef55df2a5e8897022ab3c, path: cranelift, persist-credentials: false }
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.net, ref: f4409ba381df60e051e00070ad7ffcccda4f1112, path: net, persist-credentials: false }
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.java, ref: 1d063554e5d78e6e3a7bb482689345a159400d91, path: java, persist-credentials: false }
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.graal, ref: 131c4307b86337c3fe8ad0dc1c8cc4f3417cb7bf, path: g, persist-credentials: false }
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-platform-conformance, ref: 25132670ee218f31e909de048573e7e025f1a165, path: conf, persist-credentials: false }
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with: { dotnet-version: '10.0.100' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake libssl-dev jq zlib1g-dev
-      - name: The conformance files take the place of the copies in atto-source.llvm
-        run: |
-          F=conf/fixtures/tenant-vm-shared-core-v1
-          jq -r '.files | to_entries[] | "\(.key) \(.value.source)"' $F/manifest.json | while read -r from to; do cp "$F/$from" "llvm/$to"; done
-          jq -r '.files | to_entries[] | "\(.value.sha256)  llvm/\(.value.source)"' $F/manifest.json | sha256sum -c --quiet
-          git -C llvm status --short; echo "RESULT $(jq '.files | length' $F/manifest.json) conformance files are in place"
-      - name: Compilers, from source
-        run: |
-          (cargo build --locked -q --release --manifest-path rs/nominal/wasm/Cargo.toml > rs.log 2>&1 || { tail -20 rs.log; exit 1; }) & p=$!
-          cmake -S llvm -B cc -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > cc.log 2>&1 || { tail -30 cc.log; exit 1; }
-          cmake --build cc --target oreslang-llvmc > cc.log 2>&1 || { grep -E 'error' cc.log | head -20; exit 1; }
-          wait $p
-      - name: Core and guests
-        run: |
-          cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc \
-            -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19
-          cmake --build build -j 4 --target tenant_vm_atto_suite tenant_vm_typed_suite tenant_vm_hostile_suite tenant_vm_types_test > build.log 2>&1 || { grep -E 'error|REFUSED|\*\*\*' build.log | head -20; tail -5 build.log; exit 1; }
-          ctest --test-dir build --no-tests=error --output-on-failure -R '^tenant_vm_(types_test|hostile_suite)$'
-      - name: Hosts
-        run: |
-          if [ $(uname -m) = x86_64 ]; then a=x64; sum=e0be791c8fda4d03b6b0a0cb824fef3149736170057b3a515252b44419606af0; else a=aarch64; sum=b4580d9f223d0a4b3a1757e58b18ff4c1db950e67e105fc5cb741457d2384a71; fi
-          curl -fsSL -o graal.tgz https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-25.0.2/graalvm-community-jdk-25.0.2_linux-${a}_bin.tar.gz
-          echo "$sum  graal.tgz" | sha256sum -c; mkdir graal && tar -xzf graal.tgz -C graal --strip-components=1
-          M='https://repo1.maven.org/maven2/org/graalvm/sdk'; for m in nativeimage word; do curl -fsSL -o $m.jar $M/$m/25.0.2/$m-25.0.2.jar; done
-          (cd cranelift/verification/tenant-vm-hostile-suite && TENANT_VM_LIB_DIR=$GITHUB_WORKSPACE/build/libtenantvm cargo build -q --release --locked --target-dir $GITHUB_WORKSPACE/o-rust)
-          (cd net/verification/Atto.Net.TenantVmHostileSuite && dotnet build -c Release -v q -o ../../../o-net && dotnet publish -c Release -v q -o ../../../o-aot -p:PublishAot=true -p:TreatWarningsAsErrors=false) > net.log 2>&1 || { tail -30 net.log; exit 1; }
-          for r in java g; do graal/bin/javac --release 22 -d c-$r $r/src/main/java/dev/atto/tenancy/*.java $r/verification/tenant-vm-hostile-suite/*.java; done
-          graal/bin/javac -cp c-g:nativeimage.jar:word.jar -d c-g g/verification/tenant-vm-isolates/IsolateSuite.java
-          graal/bin/native-image -cp c-g -H:+UnlockExperimentalVMOptions -H:ConfigurationFileDirectories=$PWD/g/verification/tenant-vm-hostile-suite --enable-native-access=ALL-UNNAMED IsolateSuite ni > ni.log 2>&1 || { tail -30 ni.log; exit 1; }
-      - name: Every table in every host
-        run: |
-          L=$PWD/build/libtenantvm/libtenantvm.so; G=$PWD/build/lowered; H=$G/hostile_bounds; D=$(jq -r .sha256 $H/manifest.json); F=$PWD/conf/fixtures/tenant-vm-shared-core-v1; bad=0
-          sed 's/5 12 10 10/5 12 10 11/' $F/scalar-cases.tsv > wrong-scalar.tsv; sed 's/"count":3012/"count":3013/' $F/typed-cases.tsv > wrong-typed.tsv; sed 's/^\(honest-work.*\)41$/\142/' $F/attack-cases.tsv > wrong-attack.tsv
-          for t in scalar typed attack; do cp $F/$t-cases.tsv right-$t.tsv; ! cmp -s right-$t.tsv wrong-$t.tsv; done
-          host() { # host, table, file
-            local a; if [ $2 = attack ]; then a="$H/guest.so $D $3"; else a="$G $3"; fi
-            case $1-$2 in
-              c-attack) timeout 200 build/tenant_vm_hostile_suite $a;; c-*) timeout 200 build/tenant_vm_atto_suite $a;;
-              rust-attack) LD_LIBRARY_PATH=${L%/*} timeout 200 o-rust/release/tenant-vm-hostile-suite $a;; rust-*) LD_LIBRARY_PATH=${L%/*} timeout 200 o-rust/release/atto-suite $a;;
-              net-jit-attack) timeout 200 dotnet o-net/Atto.Net.TenantVmHostileSuite.dll $L $a;; net-jit-*) timeout 200 dotnet o-net/Atto.Net.TenantVmHostileSuite.dll atto $L $a;;
-              net-aot-attack) timeout 200 o-aot/Atto.Net.TenantVmHostileSuite $L $a;; net-aot-*) timeout 200 o-aot/Atto.Net.TenantVmHostileSuite atto $L $a;;
-              java-attack) timeout 200 graal/bin/java --enable-native-access=ALL-UNNAMED -cp c-java HostileSuite $L $a;; java-*) timeout 200 graal/bin/java --enable-native-access=ALL-UNNAMED -cp c-java AttoSuite $L $a;;
-            esac; }
-          for h in c rust net-jit net-aot java; do for t in scalar typed attack; do
-            p=0; for i in 1 2 3; do host $h $t $PWD/right-$t.tsv > run.log 2>&1 && p=$((p+1)) || { echo "$h $t failed"; grep -v ' ok$' run.log | tail -20; }; done
-            echo "RESULT $h $t passed $p of 3: $(tail -1 run.log)"; [ $p = 3 ] || bad=1
-            if host $h $t $PWD/wrong-$t.tsv > run.log 2>&1; then echo "RESULT $h $t ACCEPTED A WRONG TABLE"; bad=1; else echo "RESULT $h $t refused a wrong table: $(grep -m1 -E 'FAIL|want' run.log)"; fi
-          done; done; [ $bad = 0 ]
-      - name: Six Graal isolates at once
-        run: |
-          L=$PWD/build/libtenantvm/libtenantvm.so; G=$PWD/build/lowered; H=$G/hostile_bounds; D=$(jq -r .sha256 $H/manifest.json); bad=0
-          for t in scalar typed; do for i in 1 2; do
-            if timeout 500 ./ni 6 $L $H/guest.so $D $PWD/right-attack.tsv $G $PWD/right-$t.tsv > run.log 2>&1 && [ $(grep -c HOSTILE_SUITE_PASS run.log) = 7 ] && [ $(grep -c ATTO_SUITE_PASS run.log) = 7 ]; then echo "RESULT isolates attack and $t round $i: $(grep ISOLATE_SUITE run.log)"; else bad=1; echo "RESULT isolates $t round $i failed"; grep -v ' ok$' run.log | tail -25; fi
-          done; if timeout 500 ./ni 6 $L $H/guest.so $D $PWD/right-attack.tsv $G $PWD/wrong-$t.tsv > run.log 2>&1; then echo "RESULT isolates ACCEPTED A WRONG TABLE"; bad=1; else echo "RESULT isolates $t refused a wrong table: $(grep -m1 'FAIL ' run.log)"; fi; done; [ $bad = 0 ]
+        with: { persist-credentials: false }
+      - run: |
+          uname -r; lscpu | grep -iE 'model name|spectre v2'; grep -m1 -oE '\bibpb\b' /proc/cpuinfo | sed 's/^/RESULT cpu flag /' || echo "RESULT no ibpb flag"
+          ls /lib/modules/$(uname -r)/build > /dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq linux-headers-$(uname -r))
+          make -C /lib/modules/$(uname -r)/build M=$PWD/flush modules > make.log 2>&1 || { tail -30 make.log; exit 1; }; grep -i warning make.log || true
+          cc -O2 -Wall -Wextra -o probe flush/probe.c
+          if sudo insmod flush/atto_predictor_flush.ko; then echo "RESULT loaded"; else echo "RESULT not loaded"; sudo dmesg | tail -5; fi
+          sudo ./probe || true; sudo rmmod atto_predictor_flush && echo "RESULT removed" || true; sudo dmesg | tail -8
