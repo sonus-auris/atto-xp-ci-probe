@@ -1,0 +1,70 @@
+name: "core-rs-pkgmarks"
+on: { push: { branches: ["mirror/core-rs-pkgmarks"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+env: { RUST_MIN_STACK: "16777216", CARGO_TERM_COLOR: never }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { shard: [0, 1, 2, 3] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.rs, ref: bb489809d797fcf14a00a1eab2ec1543cdadd8cc, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: rustup toolchain install 1.85.1 --profile minimal --target wasm32-unknown-unknown && rustup default 1.85.1 && sudo apt-get update -qq && sudo apt-get install -y -qq clang lld z3
+      - name: Tests, shard ${{ matrix.shard }} of 4
+        run: |
+          set -o pipefail
+          args=$(ls tests/*.rs | xargs -n1 basename | sed 's/\.rs$//' | awk 'NR%4==${{ matrix.shard }}{print "--test " $0}' | tr '\n' ' ')
+          if [ ${{ matrix.shard }} = 0 ]; then args="--lib --bins $args"; fi
+          cargo test --locked --no-fail-fast $args 2>&1 | tee test.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "test-${{ matrix.shard }}-${{ github.run_attempt }}", path: test.log }
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.rs, ref: bb489809d797fcf14a00a1eab2ec1543cdadd8cc, persist-credentials: false }
+      - run: rustup toolchain install 1.85.1 --profile minimal --component clippy --target wasm32-unknown-unknown && rustup default 1.85.1
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --locked --release --lib --target wasm32-unknown-unknown
+  steps:
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [head]
+        wf: ["ci.yml","browser-transitive-project.yml"]
+        include: [{ side: base, wf: ci.yml }]
+    name: "${{ matrix.side }} ${{ matrix.wf }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.rs, ref: "${{ matrix.side == 'head' && 'bb489809d797fcf14a00a1eab2ec1543cdadd8cc' || '74f1869b091e339b8d50e15a6578b5e47fe2f7a9' }}", fetch-depth: 50, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: rustup toolchain install 1.85.1 --profile minimal --component clippy --target wasm32-unknown-unknown && rustup default 1.85.1 && sudo apt-get update -qq && sudo apt-get install -y -qq z3 && cargo fetch --locked
+      - name: Run every run step of ${{ matrix.wf }}
+        run: |
+          yq -o=json .github/workflows/${{ matrix.wf }} > "$RUNNER_TEMP/wf.json"
+          cat > "$RUNNER_TEMP/steps.cjs" <<'J'
+          const {spawnSync}=require('child_process'),fs=require('fs');
+          const wf=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/wf.json')),sha=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).stdout.trim();
+          const sub=s=>String(s).replace(/\$\{\{\s*([^}]*?)\s*\}\}/g,(m,e)=>/sha/.test(e)?sha:/^runner\.temp/.test(e)?process.env.RUNNER_TEMP:/^github\.workspace/.test(e)?process.cwd():m);
+          let bad=0;const out=[];
+          for(const [j,job] of Object.entries(wf.jobs)) for(const st of job.steps||[]) { if(!st.run) continue;
+            const env={...process.env}; for(const o of [wf.env,job.env,st.env]) for(const [k,v] of Object.entries(o||{})) env[k]=sub(v);
+            const t=Date.now(); console.log('::group::'+j+' | '+(st.name||st.run.split('\n')[0]));
+            const r=spawnSync('bash',['-eo','pipefail','-c',sub(st.run)],{env,stdio:'inherit',cwd:st['working-directory']||job.defaults?.run?.['working-directory']||wf.defaults?.run?.['working-directory']||'.'}); console.log('::endgroup::');
+            const ok=r.status===0; if(!ok) bad++; out.push((ok?'PASS':'FAIL')+'\t'+j+'\t'+(st.name||st.run.split('\n')[0])+'\t'+((Date.now()-t)/1000|0)+'s'); console.log(out.at(-1)); }
+          fs.writeFileSync('steps.tsv',out.join('\n')+'\n'); process.exit(bad?1:0);
+          J
+          case "${{ matrix.wf }}" in native-*) rustup toolchain install stable --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown && rustup default stable;; esac
+          node "$RUNNER_TEMP/steps.cjs"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "steps-${{ matrix.side }}-${{ matrix.wf }}-${{ github.run_attempt }}", path: steps.tsv }
