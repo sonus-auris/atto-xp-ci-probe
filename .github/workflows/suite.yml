@@ -1,0 +1,36 @@
+name: "claude-llvm-jumps"
+on: { push: { branches: ["mirror/claude-llvm-jumps"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { side: [head, base], shard: [0, 1, 2, 3] }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: "${{ matrix.side == 'head' && '2298f68547dcc9c08c23f3d2bc7ac313f013b783' || '0504c5fcf2bf29734b5906c7f5fc0437b4395703' }}", persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: '24' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 llvm-19-dev lld-19 libclang-rt-19-dev >/dev/null
+      - name: Build and test
+        shell: bash
+        env: { SHARD: "${{ matrix.shard }}" }
+        run: |
+          set +e -uo pipefail
+          mkdir -p out
+          export CC=clang-19 CXX=clang++-19 PATH=/usr/lib/llvm-19/bin:$PATH
+          cmake -S . -B b -DCMAKE_BUILD_TYPE=Release -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > out/build.log 2>&1 && cmake --build b -j4 >> out/build.log 2>&1
+          echo "build $?" | tee out/status; grep -E "error:" out/build.log | head
+          timeout 2400 ctest --test-dir b -I "$((SHARD+1)),,4" -j4 --timeout 300 --output-on-failure > out/ctest.log 2>&1; echo "ctest $?" | tee -a out/status
+          grep -E "tests passed" out/ctest.log | tee -a out/status
+          sed 's/^[0-9]*://' b/Testing/Temporary/LastTestsFailed.log 2>/dev/null | sort -u | sed 's/^/ctest:/' > out/fail.txt
+          git ls-files '*.test.mjs' | awk -v i=$SHARD '(NR-1)%4==i' > out/files
+          timeout 900 node --test $(cat out/files) > out/node.log 2>&1; echo "node $?" | tee -a out/status
+          { grep -E '^[[:space:]]*✖ ' out/node.log | grep -v 'failing tests:' | sed -E 's/^[[:space:]]*✖ //; s/ \([0-9.]+m?s\)$//'; grep -E '^[[:space:]]*not ok [0-9]+ - ' out/node.log | sed -E 's/^[[:space:]]*not ok [0-9]+ - //'; } | sort -u | sed 's/^/node:/' >> out/fail.txt
+          cat out/fail.txt; grep -q "^build 0" out/status
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: "${{ matrix.side }}-${{ matrix.shard }}", path: out/, retention-days: 3 }
