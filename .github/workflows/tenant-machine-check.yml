@@ -1,0 +1,45 @@
+name: Machine code of tenant VM guests
+on:
+  push:
+    branches: ['ci/tenant-machine-check']
+permissions:
+  contents: read
+jobs:
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: d77935ed865f01153fea045094ebedcf0c60d22b, path: llvm, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.rs, ref: 6612bddeff0a7f0fdb86c60c5c43adb58fc13e81, path: rs, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-17 clang-18 clang-19 llvm-19-dev lld-19 ninja-build wabt cmake libssl-dev zlib1g-dev
+      - name: Compilers, from source
+        run: |
+          cmake -S llvm -B cc -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > cc.log 2>&1 || { tail -30 cc.log; exit 1; }
+          cmake --build cc --target oreslang-llvmc > cc.log 2>&1 || { grep -E 'error' cc.log | head -20; exit 1; }
+          cargo build --locked -q --release --manifest-path rs/nominal/wasm/Cargo.toml
+      - name: The tool
+        run: cd llvm/tools/tenant-vm/lower-guest && cargo fmt --check && cargo clippy --locked --all-targets -q -- -D warnings && cargo test --locked && cargo build --release --locked -q
+      - name: Every guest, with three versions of clang and two of objdump
+        run: |
+          L=$PWD/llvm/tools/tenant-vm/lower-guest/target/release/atto-lower-guest; T=llvm/tests/tenant-vm/lowered; bad=0
+          common="--wasm-rt-include /usr/include --wasm-clang /usr/bin/clang-19 --wasm-ld /usr/bin/wasm-ld-19 --typed-compiler $PWD/rs/nominal/wasm/target/release/atto-nominal-wasm"
+          good() { name=$1; shift; "$L" "$@" > out.txt 2>&1 && echo "ok       $name" || { echo "NOT OK   $name: $(tail -c 300 out.txt)"; bad=1; }; }
+          for c in 17 18 19; do for o in objdump llvm-objdump-19; do for f in $T/hostile.wat $T/speculation.wat $T/indirect.wat $T/typed/*.atto; do
+            good "$c $o $(basename $f)" $f --out out --clang clang-$c --objdump $o $common --scratch-bytes 131072
+          done
+          if "$L" $T/speculation.wat --out out --clang clang-$c --objdump $o --wasm-rt-include /usr/include --test-define ORES_VM_TEST_NO_CLAMP=2 > out.txt 2>&1; then echo "NOT OK   no clamp was accepted"; bad=1; else grep -q 'without its clamp' out.txt && echo "refused  $c $o: $(cat out.txt)" || { cat out.txt; bad=1; }; fi
+          done; done; exit $bad
+      - name: Every test
+        run: |
+          cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_REQUIRE_TLS=ON -DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON \
+            -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19 > c.log 2>&1 || { tail -20 c.log; exit 1; }
+          cmake --build build -j 4 > b.log 2>&1 || { grep -E 'error|REFUSED|\*\*\*' b.log | head -20; exit 1; }
+          ctest --test-dir build -j 2 --output-on-failure
