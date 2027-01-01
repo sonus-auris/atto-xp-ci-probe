@@ -1,5 +1,5 @@
-name: claude-sock3
-on: { push: { branches: ["mirror/claude-sock3"] } }
+name: claude-graal-bf
+on: { push: { branches: ["mirror/claude-graal-bf"] } }
 permissions: { contents: read }
 concurrency: { group: "java-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -9,20 +9,20 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      matrix: { side: [head, base], part: [0, 1, 2, 3, 4, 5] }
+      matrix: { side: [head], part: [0, 1, 2, 3, 4, 5] }
     steps:
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: { version: '25.3', java-version: '25', distribution: graalvm }
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq z3 >/dev/null
           git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.graal.git
-          git fetch -q origin ${{ matrix.side == 'head' && '20ce3ef753c182a38123ccc6058df400fbb9bdb3' || '9154924ef30d16cfb091d64d78598109979153d1' }} && git checkout -q --detach FETCH_HEAD
+          git fetch -q origin 1652ef99ce1bf15ac371cd147c16f1551ce638ec && git checkout -q --detach FETCH_HEAD
           git log -1 --oneline; echo "tree $(git rev-parse 'HEAD^{tree}')"
       - working-directory: src
         run: |
           (cd src/test/java && find . -name '*Test.java' -o -name '*Tests.java' -o -name 'Test*.java' -o -name '*TestCase.java' | sed 's#^./##' | sort | awk "NR%6==${{ matrix.part }}") > "$RUNNER_TEMP/inc"
           rc=0; (mvn -B -ntp -q test-compile || mvn -B -ntp -q test-compile) >/dev/null 2>&1; mvn -B -ntp test -Dsurefire.includesFile="$RUNNER_TEMP/inc" -Dsurefire.failIfNoSpecifiedTests=false > "$RUNNER_TEMP/log" 2>&1 || rc=$?
-          mkdir -p "$RUNNER_TEMP/out"; { echo "exit=$rc classes=$(wc -l < "$RUNNER_TEMP/inc")"; grep -E 'Tests run:.*Failures:' "$RUNNER_TEMP/log" | tail -1; } | tee "$RUNNER_TEMP/out/summary"
+          mkdir -p "$RUNNER_TEMP/out"; { echo "exit=$rc classes=$(wc -l < "$RUNNER_TEMP/inc")"; grep -E 'Tests run:.*Failures:' "$RUNNER_TEMP/log" | tail -1; grep -E "Tests run:.*(AttoSocketParameterMutTest|AttoBinaryFileGuestTest)" "$RUNNER_TEMP/log" || true; } | tee "$RUNNER_TEMP/out/summary"
           { grep -E '^\[ERROR\]' "$RUNNER_TEMP/log" || true; } | cut -c1-300 | sort -u | head -300 > "$RUNNER_TEMP/out/errors"; head -30 "$RUNNER_TEMP/out/errors"
           exit $rc
       - if: always()
