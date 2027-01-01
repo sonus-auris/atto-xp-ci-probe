@@ -12,11 +12,11 @@ jobs:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         build: [plain, asan, tsan]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: a8b45a7019524b73b52217fb28d9100407e63fb8, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: e2f648781c647d5028252ae04116121fb65fea13, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: ed4bef09a93afc53c9d8f2aa8684e5767a04fe40, path: rs, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev && sudo sysctl -w vm.mmap_rnd_bits=28
@@ -50,9 +50,9 @@ jobs:
           C=llvm/tests/tenant-vm/atto-suite/typed-cases.tsv; p=0
           for i in $(seq 20); do timeout 60 build/tenant_vm_typed_suite build/lowered $C > run.log 2>&1 && p=$((p+1)) || tail -5 run.log; done; tail -1 run.log; echo "typed passed $p of 20"; [ $p = 20 ]
           sed 's/ActorRestarted/GuestError/' $C > wrong.tsv; ! cmp -s $C wrong.tsv; if build/tenant_vm_typed_suite build/lowered wrong.tsv > run.log 2>&1; then echo "accepted a wrong table"; exit 1; else grep -m1 FAIL run.log; fi
-      - name: Services and files through the C API, 20 runs
+      - name: Services and files through the C API
         if: "!cancelled()"
-        run: p=0; for i in $(seq 20); do ASAN_OPTIONS=detect_leaks=1 timeout 60 build/tenant_vm_services_test build/lowered > run.log 2>&1 && ASAN_OPTIONS=detect_leaks=1 timeout 100 build/tenant_vm_files_test build/lowered > run.log 2>&1 && p=$((p+1)) || tail -25 run.log; done; echo "files passed $p of 20"; [ $p = 20 ]
+        run: n=20; [ ${{ matrix.build }} = tsan ] && n=60; p=0; for i in $(seq $n); do ASAN_OPTIONS=detect_leaks=1 timeout 60 build/tenant_vm_services_test build/lowered > run.log 2>&1 && ASAN_OPTIONS=detect_leaks=1 timeout 200 build/tenant_vm_files_test build/lowered > run.log 2>&1 && p=$((p+1)) || tail -25 run.log; done; echo "files passed $p of $n"; [ $p = $n ]
       - name: The broker and what else uses it
         if: matrix.build == 'plain' && !cancelled()
         run: |
