@@ -1,0 +1,57 @@
+name: Tenant limits and usage
+on:
+  push:
+    branches: ['ci/tenant-limits']
+permissions:
+  contents: read
+env: { NET: f9c15621ae6ab0e11f5d946ffe239ed3381d7eac, RUST: c5bb18098c7c185d0156ed49328632f4136fc19d, JAVA: bc1b484f9a78e24ae3b6ed9e6fe9f1ac334f852a }
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, cc: clang, cxx: clang++, args: '' }
+          - { runner: ubuntu-24.04-arm, cc: clang, cxx: clang++, args: '' }
+          - { runner: ubuntu-24.04, cc: gcc, cxx: g++, args: '' }
+          - { runner: ubuntu-24.04, cc: clang, cxx: clang++, args: '-DTENANT_VM_SANITIZE=ON' }
+          - { runner: ubuntu-24.04, cc: clang, cxx: clang++, args: '-DTENANT_VM_TSAN=ON' }
+          - { runner: ubuntu-24.04-arm, cc: clang, cxx: clang++, args: '-DTENANT_VM_TSAN=ON' }
+    name: ${{ matrix.runner }} ${{ matrix.cc }} ${{ matrix.args }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 156a172a1efa82288e1626c8192d8e580497b17b, path: llvm, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.net, ref: f9c15621ae6ab0e11f5d946ffe239ed3381d7eac, path: net, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: c5bb18098c7c185d0156ed49328632f4136fc19d, path: rust, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.java, ref: bc1b484f9a78e24ae3b6ed9e6fe9f1ac334f852a, path: java, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake libssl-dev jq && sudo sysctl -q vm.mmap_rnd_bits=28
+      - name: Build
+        run: |
+          cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} ${{ matrix.args }} > /dev/null
+          T=''; if [ "${{ matrix.args }}" = '-DTENANT_VM_TSAN=ON' ]; then T='--target tenant_vm_async_calls_test tenant_vm_limits_test'; fi
+          cmake --build build -j 4 $T > build.log 2>&1 || { grep -E 'error|Error' build.log | head -20; exit 1; }
+      - name: Test
+        if: ${{ matrix.args != '-DTENANT_VM_TSAN=ON' }}
+        run: ctest --test-dir build --no-tests=error --output-on-failure -j2
+      - name: Limits test, 50 runs, and async test, 10 runs
+        if: ${{ !cancelled() }}
+        run: |
+          bad=0; for t in limits:50 async_calls:10; do n=${t#*:}; pass=0; for i in $(seq $n); do timeout 60 build/tenant_vm_${t%:*}_test > run.log 2>&1 && pass=$((pass+1)) || tail -30 run.log; done; echo "${t%:*} passed $pass of $n"; [ $pass = $n ] || bad=1; done; [ $bad = 0 ]
+      - name: Hosts written for version 2
+        if: ${{ matrix.args == '' && matrix.cc == 'clang' }}
+        run: |
+          G=$PWD/build/lowered/hostile_bounds; L=$PWD/build/libtenantvm; A="$G/guest.so $(jq -r .sha256 $G/manifest.json) $PWD/llvm/tests/tenant-vm/hostile-suite/cases.tsv"
+          (cd net/verification/Atto.Net.TenantVmHostileSuite && dotnet build -c Release -v q -o ../../../o-net > /dev/null)
+          (cd rust/verification/tenant-vm-hostile-suite && TENANT_VM_LIB_DIR=$L cargo build --release --locked -q)
+          J=$(ls -d /usr/lib/jvm/temurin-25-* | head -1)/bin; V=java/verification/tenant-vm-hostile-suite; $J/javac --release 22 -d classes java/src/main/java/dev/atto/tenancy/*.java $V/HostileSuite.java
+          for i in 1 2 3; do
+            timeout 200 dotnet o-net/Atto.Net.TenantVmHostileSuite.dll $L/libtenantvm.so $A | tail -1 | sed 's/^/net /'
+            timeout 200 rust/verification/tenant-vm-hostile-suite/target/release/tenant-vm-hostile-suite $A | tail -1 | sed 's/^/rust /'
+            timeout 200 $J/java -XX:TieredStopAtLevel=1 --enable-native-access=ALL-UNNAMED -cp classes HostileSuite $L/libtenantvm.so $A | tail -1 | sed 's/^/java /'
+          done | tee hosts.log; [ $(grep -c PASS hosts.log) = 9 ]
