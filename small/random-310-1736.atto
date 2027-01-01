@@ -1,0 +1,49 @@
+define class C as
+  pub let int x = 1;
+  pub let int y = 2;
+  pub fnc sum(): int { return self.x + self.y; }
+end
+fnc look(rebind C c): int { return c.x; }
+pub fnc main(): int {
+  let int k = 0;
+  let mut C c0 = new C();
+  let mut C c1 = new C();
+  try {
+    let mut C c2 = new C();
+  } catch (Error e0) {
+    k = k + c1.x;
+  } finally {
+    c1 = new C();
+    let mut C c3 = new C();
+  }
+  try {
+    k = k + look(c1);
+  } catch (Error e0) {
+  }
+  val w4 = borrow! mut c1;
+  let int n5 = 0;
+  while n5 < 2 {
+    n5 = n5 + 1;
+    c0 = new C();
+    match k over
+      on 1 -> {
+      }
+      on 2 -> {
+      }
+      on _ -> {
+        c0 = new C();
+        k = k + w4.sum();
+      }
+    end
+    if k > 1 then
+      val w6 = borrow! mut c1;
+      c1 = new C();
+      break;
+    fi
+  }
+  k = k + c1.x;
+  val v7 = borrow! c0;
+  let C c8 <- c1;
+  let mut C c9 = new C();
+  return k;
+}

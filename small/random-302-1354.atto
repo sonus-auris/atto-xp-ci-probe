@@ -1,0 +1,38 @@
+define class C as
+  pub let int x = 1;
+  pub let int y = 2;
+  pub fnc sum(): int { return self.x + self.y; }
+end
+fnc mixed_rev(rebind C a, mut C b): int { b.x = a.y; return b.x; }
+pub fnc main(): int {
+  let int k = 0;
+  let mut C c0 = new C();
+  let C c1 <- c0;
+  c1 = new C();
+  c1 = new C();
+  c0 = new C();
+  k = k + c0.sum();
+  val w2 = borrow! mut c1;
+  try {
+    if k > 1 then
+      let C c3 <- c0;
+      throw new Error("stop");
+    fi
+  } catch (Error e0) {
+    let mut C c4 = new C();
+    if k > 4 then
+      k = k + c0.x;
+      k = k + c4.x;
+      return k + c0.x;
+    fi
+  } finally {
+    k = k + w2.x;
+    let int n5 = 0;
+    while n5 < 2 {
+      n5 = n5 + 1;
+      k = k + c1.x;
+      k = k + mixed_rev(c1, borrow! c0);
+    }
+  }
+  return k;
+}

@@ -1,0 +1,30 @@
+define class C as
+  pub let int x = 1;
+  pub let int y = 2;
+end
+pub fnc main(): int {
+  let int k = 0;
+  let mut C c0 = new C();
+  k = k + c0.x;
+  val w1 = borrow! mut c0;
+  let int n2 = 0;
+  while n2 < 2 {
+    n2 = n2 + 1;
+    if k > 3 then
+      continue;
+    fi
+  }
+  try {
+    if k > 1 then
+      k = k + c0.x;
+      return k + c0.x;
+    fi
+    if k > 1 then
+      return k + w1.x;
+    fi
+    val v3 = borrow! c0;
+  } catch (Error e0) {
+    let C c4 <- c0;
+  }
+  return k;
+}
