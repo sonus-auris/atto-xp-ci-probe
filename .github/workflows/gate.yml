@@ -1,0 +1,29 @@
+name: prepare-mutations
+on: push
+permissions:
+  contents: read
+jobs:
+  mutation:
+    name: ${{ matrix.bug }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        bug: [none, not-reserved, no-trigger, late-prepare, cancel-is-commit, commit-after-cancel, cancel-after-commit, damage-unseen, old-owner, other-request, still-waits, effects-lost, no-head-check, stops-node, cancel-needs-promise]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {path: probe, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: ea54bf827a7becf1bfa7bb5bcfb89f1ea0af3caf, path: log, persist-credentials: false}
+      - env:
+          BUG: ${{ matrix.bug }}
+        run: |
+          cd log
+          [ "$BUG" = none ] || bash ../probe/prep-mut.sh "$BUG"
+          cargo test --locked --no-run || { echo "MUTATION $BUG does not compile"; exit 1; }
+          set +e
+          cargo test --locked --no-fail-fast --lib --test prepared --test replica -- --nocapture > out 2>&1; s=$?
+          grep -E '^test .*FAILED|kills|reached|^test result' out | sort -u
+          [ "$BUG" != none ] || [ $s = 0 ] || cat out
+          echo "MUTATION $BUG exit=$s"
