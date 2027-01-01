@@ -1,0 +1,158 @@
+name: playground e4841296
+on: push
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {repository: atto-lang/atto-lang.github.io, ref: e484129653111849dc10a920286f5e9ba945b78e, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: test "$(git rev-parse HEAD)" = e484129653111849dc10a920286f5e9ba945b78e
+      - name: Require exact source SHA and execute release-package tests
+        env:
+          EXPECTED_HEAD: e484129653111849dc10a920286f5e9ba945b78e
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git rev-parse HEAD
+          git rev-parse HEAD^{tree}
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node --test .github/scripts/*.test.mjs
+          node --test play/architecture/tests/*.test.mjs
+          node play/architecture/scripts/verify.mjs
+          node play/architecture/scripts/smoke-node.mjs
+      - name: Run real Wasm and Chromium tests
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          npm --prefix play test
+          npm --prefix play run test:browser
+          npm --prefix play run test:e2e
+          npm --prefix play run test:project
+  staged:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {repository: atto-lang/atto-lang.github.io, ref: e484129653111849dc10a920286f5e9ba945b78e, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: test "$(git rev-parse HEAD)" = e484129653111849dc10a920286f5e9ba945b78e
+      - name: Validate the eleven-paper publication source
+        run: node scripts/check-whitepapers.mjs
+      - name: Build reviewed documentation with GitHub Pages Jekyll
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: ./
+          destination: ./_whitepapers-build
+      - name: Validate rendered documentation before publication
+        env:
+          ATTO_RENDERED_SITE_ROOT: _whitepapers-build
+        run: node scripts/check-whitepapers-build.mjs
+      - name: Stage allowlisted production assets and rerun Chromium
+        env:
+          SOURCE_COMMIT: e484129653111849dc10a920286f5e9ba945b78e
+          APPROVED_COMPILER_SHA256: ''
+          ATTO_RENDERED_SITE_ROOT: _whitepapers-build
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node --test .github/scripts/public-page-coverage.test.mjs
+          node .github/scripts/package-playground.mjs
+          ATTO_STATIC_ROOT="$PWD/_site/play" npm --prefix play run test:e2e
+          ATTO_STATIC_ROOT="$PWD/_site/play" npm --prefix play run test:project
+          ATTO_QUIZ_STATIC_ROOT="$PWD/_site" node --test .github/scripts/quiz-browser.test.mjs
+          cmp play/public/atto_compiler.wasm _site/play/public/atto_compiler.wasm
+          test -s _site/whitepapers/index.html
+          test -s _site/whitepapers/11-async-programming-and-structured-concurrency.html
+          test -s _site/whitepapers/assets/11-structured-concurrency.svg
+          test -s _site/whitepapers/71-actor-boundary-law.html
+          test -s _site/whitepapers/assets/71-actor-boundary-law.svg
+          test -s _site/whitepapers/assets/71-invalidation-boundaries.svg
+          grep -q 'The Actor Boundary Law: Isolation as the Build System' _site/whitepapers/71-actor-boundary-law.html
+          test -s _site/index.html
+          test -s _site/atto-the-pl/index.html
+          test -s _site/assets/site.css
+          grep -q 'Open the playground' _site/index.html
+          test -s _site/release-manifest.json
+          node .github/scripts/verify-staged-release.mjs
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      COMPILER_HEAD: bc682c631d0523e5aa8354070c4b74e49c61db7e
+      COMPILER_TREE: 25ac2c4c7fd467e362574987b70dcf6e766111c2
+      ATTO_RUST_WASM_SHA256: 379a1940b0bf61f5aa069d3f9dec68495f8501f4e1d22df651f8d0eba8b4f894
+      # Optimise for size: the default profile is over the release budget.
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: z
+      ATTO_EXPECT_GROUPED_IMPORTS: '1'
+      ATTO_EXPECT_BROWSER_CONSTRUCTS: '1'
+      ATTO_EXPECT_ALL_IMPORT_KINDS: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {repository: atto-lang/atto-lang.github.io, ref: e484129653111849dc10a920286f5e9ba945b78e, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: test "$(git rev-parse HEAD)" = e484129653111849dc10a920286f5e9ba945b78e
+      - name: Build the exact public Rust tree and execute guest and browser tests
+        env:
+          EXPECTED_HEAD: e484129653111849dc10a920286f5e9ba945b78e
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          git log -1 --format='WEBSITE_SOURCE %H %T'
+          compiler_source="$RUNNER_TEMP/atto-source"
+          git init -q "$compiler_source"
+          git -C "$compiler_source" -c credential.helper= fetch --depth=1 https://github.com/atto-lang/atto-source.rs.git "$COMPILER_HEAD"
+          git -C "$compiler_source" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$compiler_source" rev-parse HEAD)" = "$COMPILER_HEAD"
+          test "$(git -C "$compiler_source" rev-parse 'HEAD^{tree}')" = "$COMPILER_TREE"
+          git -C "$compiler_source" log -1 --format='COMPILER_SOURCE %H %T'
+          rustup toolchain install 1.85.1 --profile minimal --target wasm32-unknown-unknown
+          rustup run 1.85.1 rustc --version
+          (
+            cd "$compiler_source"
+            cargo +1.85.1 rustc --locked --offline --release --lib --target wasm32-unknown-unknown -- -C link-arg=--max-memory=67108864
+          )
+          # Make the build smaller with the pinned optimizer. Its output is the published file.
+          cp -R .github/wasm-opt "$RUNNER_TEMP/wasm-opt"
+          npm ci --prefix "$RUNNER_TEMP/wasm-opt" --ignore-scripts --no-audit --no-fund
+          export ATTO_RUST_WASM_COMPILER="$RUNNER_TEMP/atto_compiler.wasm"
+          node --stack-size=8000 "$RUNNER_TEMP/wasm-opt/node_modules/binaryen/bin/wasm-opt" -Oz \
+            --enable-bulk-memory --enable-sign-ext --enable-mutable-globals \
+            --enable-nontrapping-float-to-int --enable-reference-types --enable-multivalue \
+            "$compiler_source/target/wasm32-unknown-unknown/release/atto_compiler.wasm" -o "$ATTO_RUST_WASM_COMPILER"
+          printf '%s  %s\n' "$ATTO_RUST_WASM_SHA256" "$ATTO_RUST_WASM_COMPILER" | sha256sum -c -
+          node --input-type=module -e "import {statSync} from 'node:fs'; import {MAX_COMPILER_BYTES} from './.github/scripts/package-playground.mjs'; const {size} = statSync(process.env.ATTO_RUST_WASM_COMPILER); console.log('compiler bytes', size, 'of', MAX_COMPILER_BYTES); if (size > MAX_COMPILER_BYTES) process.exit(1);"
+          node play/tests/project-compiler-candidate.mjs
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          npm --prefix play run test:project
+          git diff --exit-code HEAD --
+
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {repository: atto-lang/atto-lang.github.io, ref: e484129653111849dc10a920286f5e9ba945b78e, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: test "$(git rev-parse HEAD)" = e484129653111849dc10a920286f5e9ba945b78e
+      - run: node --test .github/scripts/audit-live-playground.test.mjs .github/scripts/live-public-playground-workflow.test.mjs .github/scripts/observe-public-pages.test.mjs
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: {repository: atto-lang/atto-lang.github.io, ref: e484129653111849dc10a920286f5e9ba945b78e, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '22'}
+      - run: test "$(git rev-parse HEAD)" = e484129653111849dc10a920286f5e9ba945b78e
+      - name: Chromium, Firefox and WebKit
+        working-directory: tests/e2e-playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+          npm test
