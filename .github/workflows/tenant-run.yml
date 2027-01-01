@@ -51,4 +51,4 @@ jobs:
           check net-jit dotnet o-net/atto-tenant-run.dll --core $L; check net-aot o-aot/atto-tenant-run --core $L
           check rust cranelift/native/tenancy/target/release/atto-tenant-run
           check java graal/bin/java --enable-native-access=ALL-UNNAMED -cp classes dev.atto.tenancy.TenantRun --core $L; check java-native ./java-run --core $L
-          left=$(ls -d /tmp/atto-tenant-run-* /tmp/tenant-vm-lower-* 2>/dev/null | wc -l); echo "left in the temporary folder: $left"; [ $left = 0 ] && [ $bad = 0 ]
+          ls /tmp; left=$(find /tmp -maxdepth 1 \( -name 'atto-tenant-run-*' -o -name 'tenant-vm-lower-*' \) | wc -l); echo "left in the temporary folder: $left"; [ $left = 0 ] && [ $bad = 0 ]
