@@ -1,0 +1,24 @@
+name: "graal-stuck stuck shard"
+on: { push: { branches: ["mirror/graal-stuck"] } }
+permissions: { contents: read }
+jobs:
+  stuck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.graal, ref: 324c0c2b78b09015288ee1df273507aaca35e677, persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with: { distribution: graalvm, java-version: '25' }
+      - shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p out
+          (cd src/test/java && find . -name '*Test.java' -o -name 'Test*.java' -o -name '*Tests.java' -o -name '*TestCase.java') | sed 's|^\./||' | LC_ALL=C sort -u | awk -v s=3 'NR % 8 == s' > out/classes.txt
+          for n in 1 2 3; do mvn -B -ntp -q test-compile 2>&1 | tail -20 && break; sleep 10; done
+          (sleep 240; for k in 1 2; do for p in $(pgrep -f surefire); do jcmd $p Thread.print -l > out/dump-$k-$p.txt 2>&1; done; sleep 15; done; pkill -f surefire) &
+          timeout 400 mvn -B -ntp -Dstyle.color=never -Dmaven.test.failure.ignore=true -Dsurefire.failIfNoSpecifiedTests=false -Dsurefire.includesFile="$PWD/out/classes.txt" surefire:test > out/mvn.log 2>&1
+          tail -c 3000000 out/mvn.log > out/t.log; mv out/t.log out/mvn.log; grep -aE 'Running |Tests run' out/mvn.log | tail -4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: dbg, path: out/ }
