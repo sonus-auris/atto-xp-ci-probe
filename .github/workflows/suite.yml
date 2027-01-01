@@ -16,8 +16,7 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq z3 >/dev/null
           git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.graal.git
-          git fetch -q origin a2c7e1591890bca89e063215b01c0ce89b2b746f 1912cdd7041aecec18da2ab122bf678311a2a5ef && git checkout -q --detach a2c7e1591890bca89e063215b01c0ce89b2b746f
-          if [ ${{ matrix.side }} = head ]; then git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit 1912cdd7041aecec18da2ab122bf678311a2a5ef; fi
+          git fetch -q origin ${{ matrix.side == 'head' && 'ad32022f3690339d2dd04745a29e4fe61e88e877' || 'e6c474ddd87e40266b6261b099515f93003214ed' }} && git checkout -q --detach FETCH_HEAD
           git log -1 --oneline; echo "tree $(git rev-parse 'HEAD^{tree}')"
       - working-directory: src
         run: |
