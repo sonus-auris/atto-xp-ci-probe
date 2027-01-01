@@ -1,9 +1,9 @@
 #!/bin/bash
 # probe.sh BACKEND COMPILER... : run old and new versions of the changed programs.
 b=$1; shift; mkdir -p out
-cd conf; files=$(git diff --name-only --diff-filter=M HEAD~2 HEAD -- '*.atto'); cd ..
+cd conf; files=$(git diff --name-only --diff-filter=M HEAD~3 HEAD -- '*.atto'); cd ..
 for v in old new; do for f in $files; do
-  d=$(mktemp -d); s=$d/src/$(basename $f); mkdir -p $d/src; if [ $v = old ]; then git -C conf show HEAD~2:$f > $s; else git -C conf show HEAD:$f > $s; fi
+  d=$(mktemp -d); s=$d/src/$(basename $f); mkdir -p $d/src; if [ $v = old ]; then git -C conf show HEAD~3:$f > $s; else git -C conf show HEAD:$f > $s; fi
   case $b in
     llvm) m=$("$@" --emit-nominal-llvm-v1 $s -o $d/a 2>&1);;
     cranelift) m=$("$@" emit-hosted-nominal-object-v1 $s 2>&1 >$d/a);;
