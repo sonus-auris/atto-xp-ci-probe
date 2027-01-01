@@ -1,0 +1,54 @@
+name: One command that runs an .atto file in a tenant VM
+on:
+  push:
+    branches: ['ci/tenant-run']
+permissions:
+  contents: read
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 3de1e7b3e4678fd45db811b9073193fe50667cb6, path: llvm, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.net, ref: ef624e821017939ddedd5d3116e8cdd6ff3c584d, path: net, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: 4110181b528c8305fcac64dc8c05378cba6f4bb4, path: cranelift, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.java, ref: 2ea96810af3741264aa8cfc504e119ebbf7e608f, path: java, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang-19 llvm-19-dev lld-19 ninja-build wabt cmake libssl-dev zlib1g-dev
+      - name: Compiler, from source
+        run: |
+          cmake -S llvm -B cc -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > cc.log 2>&1 || { tail -30 cc.log; exit 1; }
+          cmake --build cc --target oreslang-llvmc > cc.log 2>&1 || { grep -E 'error' cc.log | head -20; exit 1; }
+      - name: Core and build tool
+        run: |
+          cmake -S llvm/tools/tenant-vm -B core -DCMAKE_BUILD_TYPE=Release > /dev/null; cmake --build core -j4 | tail -2; ls core/libtenantvm.so
+          (cd llvm/tools/tenant-vm/lower-guest && cargo fmt --check && cargo clippy --locked --all-targets -q -- -D warnings && cargo test --locked -q && cargo build --release --locked -q)
+          mkdir bin; ln -s $PWD/cc/oreslang-llvmc $PWD/llvm/tools/tenant-vm/lower-guest/target/release/atto-lower-guest bin/
+          ln -s /usr/bin/clang-19 bin/clang; ln -s /usr/bin/wasm-ld-19 bin/wasm-ld
+      - name: Hosts
+        run: |
+          (cd net/tools/Atto.Net.TenantRun && dotnet build -c Release -v q -o ../../../o-net && dotnet publish -c Release -v q -o ../../../o-aot -p:PublishAot=true)
+          (cd cranelift/native/tenancy && export TENANT_VM_LIB_DIR=$GITHUB_WORKSPACE/core && cargo fmt --check && cargo clippy --all-targets --locked -q -- -D warnings && cargo build --release --locked -q)
+          if [ $(uname -m) = x86_64 ]; then a=x64; sum=e0be791c8fda4d03b6b0a0cb824fef3149736170057b3a515252b44419606af0; else a=aarch64; sum=b4580d9f223d0a4b3a1757e58b18ff4c1db950e67e105fc5cb741457d2384a71; fi
+          curl -fsSL -o graal.tgz https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-25.0.2/graalvm-community-jdk-25.0.2_linux-${a}_bin.tar.gz
+          echo "$sum  graal.tgz" | sha256sum -c; mkdir graal && tar -xzf graal.tgz -C graal --strip-components=1
+          graal/bin/javac --release 22 -Xlint:all,-restricted,-try -Werror -d classes java/src/main/java/dev/atto/tenancy/*.java
+          graal/bin/native-image -cp classes -H:+UnlockExperimentalVMOptions -H:ConfigurationFileDirectories=$PWD/java/verification/tenant-vm-hostile-suite --enable-native-access=ALL-UNNAMED dev.atto.tenancy.TenantRun java-run > ni.log 2>&1 || { tail -30 ni.log; exit 1; }
+      - name: Every shared case through each command, tools found in PATH
+        run: |
+          export PATH=$PWD/bin:$PATH; L=$PWD/core/libtenantvm.so; A=llvm/tests/tenant-vm/atto-suite; bad=0
+          sed 's/5 12 10 10/5 12 10 11/' $A/cases.tsv > wrong.tsv; ! cmp -s $A/cases.tsv wrong.tsv
+          check() { # name, command
+            n=$1; shift; echo "== $n"; $A/check-run-command.sh "$@" || bad=1
+            if ATTO_SUITE_CASES=$PWD/wrong.tsv $A/check-run-command.sh "$@" > wrong.log; then echo "$n ACCEPTED A WRONG TABLE"; bad=1; else echo "$n refused a wrong table: $(grep -m1 FAIL wrong.log)"; fi; }
+          check net-jit dotnet o-net/atto-tenant-run.dll --core $L; check net-aot o-aot/atto-tenant-run --core $L
+          check rust cranelift/native/tenancy/target/release/atto-tenant-run
+          check java graal/bin/java --enable-native-access=ALL-UNNAMED -cp classes dev.atto.tenancy.TenantRun --core $L; check java-native ./java-run --core $L
+          left=$(ls -d /tmp/atto-tenant-run-* /tmp/tenant-vm-lower-* 2>/dev/null | wc -l); echo "left in the temporary folder: $left"; [ $left = 0 ] && [ $bad = 0 ]
