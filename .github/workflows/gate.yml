@@ -1,0 +1,25 @@
+name: shrink
+on: push
+permissions:
+  contents: read
+jobs:
+  shrink:
+    name: ${{ matrix.what }} ${{ matrix.n }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [main, fixed]
+        n: [1, 2]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: "${{ matrix.what == 'main' && '9cef2438be4e8b9165b3836f627fb8732ddab338' || 'claude/shrink-counts-wal-20270101' }}", path: log, persist-credentials: false, fetch-depth: 0}
+      - env:
+          WHAT: ${{ matrix.what }}
+        run: |
+          cd log; git log --oneline -1
+          perl -0pi -e 's/(    assert!\(sizes\[1\] < sizes\[0\])/    eprintln!("SIZES {} {} wal {wal}", sizes[0], sizes[1]);\n$1/; s/(    let told = shrink\(&cluster\.dir\(5\)\)\.unwrap\(\);)/    let wal: u64 = std::fs::read_dir(cluster.dir(5)).unwrap().map(|f| f.unwrap()).filter(|f| f.file_name().to_string_lossy().ends_with("journal.db-wal")).map(|f| f.metadata().unwrap().len()).sum();\n$1/' net/tests/shrink.rs
+          cd net; cargo test --locked --test shrink --no-run
+          set +e
+          for i in $(seq 1 40); do timeout 60 cargo test --locked --test shrink -- --nocapture > out 2>&1; s=$?; echo "SHRINK $WHAT exit=$s $(grep -h SIZES out)"; done
