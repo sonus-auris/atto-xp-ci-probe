@@ -12,6 +12,7 @@ import java.lang.foreign.StructLayout;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** The asynchronous turns of one host, with the thread that takes their ends out of the core's queue. */
@@ -30,6 +31,8 @@ final class TurnQueue {
     private final MemorySegment raw;
     private final Map<Long, Pending> pending = new ConcurrentHashMap<>();
     private final AtomicLong tokens = new AtomicLong();
+    private final Semaphore due = new Semaphore(0); // one permit for each accepted turn whose end was not taken yet
+    private volatile boolean closed;
 
     TurnQueue(TenantVmCore core) {
         this.core = core;
@@ -53,21 +56,40 @@ final class TurnQueue {
         } finally {
             if (status != TenantVmStatus.OK) pending.remove(token); // a refused turn gets no end
         }
-        return status == TenantVmStatus.OK ? future : CompletableFuture.completedFuture(new TenantActor.Turn(status, new byte[0], 0));
+        if (status != TenantVmStatus.OK) return CompletableFuture.completedFuture(new TenantActor.Turn(status, new byte[0], 0));
+        due.release();
+        return future;
     }
 
     /** Lets the thread end. The caller has freed the host, which ended every turn. */
     void close() {
         core.queueClose(raw);
+        closed = true;
+        due.release();
     }
 
+    /**
+     * Blocks inside the core only while a turn runs, and otherwise in Java. Tearing down a Graal isolate interrupts its
+     * threads and waits for them, and would wait for ever if this one were in the core with no turn to come.
+     */
     private void drain() {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment ends = arena.allocate(END, BATCH);
-            for (int count; (count = core.queueTake(raw, ends, BATCH)) != 0;)
-                for (int i = 0; i < count; ++i) end(ends.asSlice(i * END.byteSize(), END));
+            due.acquire();
+            while (!closed) {
+                int count = core.queueTake(raw, ends, BATCH);
+                end(ends, count);
+                due.acquire(count); // the turns just taken, except for the permit already held, and one that is due
+            }
+            for (int count; (count = core.queueTake(raw, ends, BATCH)) != 0;) end(ends, count);
+        } catch (InterruptedException tornDown) {
+            return; // the isolate is going away, and its host may still use the queue
         }
         core.queueFree(raw); // closed, and nobody starts turns on it any more
+    }
+
+    private void end(MemorySegment ends, int count) {
+        for (int i = 0; i < count; ++i) end(ends.asSlice(i * END.byteSize(), END));
     }
 
     private void end(MemorySegment end) {

@@ -181,7 +181,8 @@ public final class HostileSuite {
         try (TenantVm vm = host.open("async", guest, Duration.ofSeconds(30))) {
             List<TenantActor> actors = new ArrayList<>();
             for (int i = 0; i < actorCount; ++i) actors.add(vm.spawn(0));
-            CompletableFuture<TenantActor.Turn> spinning = vm.spawn(0).callAsync(input(6, 0));
+            TenantActor spinner = vm.spawn(0);
+            CompletableFuture<TenantActor.Turn> spinning = spinner.callAsync(input(6, 0));
             // All of them are under way at once. Each actor adds up its own turns.
             List<CompletableFuture<TenantActor.Turn>> turns = new ArrayList<>();
             for (int i = 0; i < actorCount * turnCount; ++i) turns.add(actors.get(i / turnCount).callAsync(input(0, 1)));
@@ -205,6 +206,7 @@ public final class HostileSuite {
             actors.get(1).close();
             expect("a closed actor, async", IllegalStateException.class, () -> actors.get(1).callAsync(input(0, 1)));
             actors.forEach(TenantActor::close);
+            spinner.close();
         }
 
         // A turn keeps its tenant from being collected, and its host's queue works after the host is closed.

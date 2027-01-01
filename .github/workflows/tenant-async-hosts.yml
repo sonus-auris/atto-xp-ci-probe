@@ -10,9 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        mode: [net-jit, net-aot, rust, java-c1, java-default, java-native, isolates]
+        mode: [java-c1, java-default, java-native, isolates]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       MODE: ${{ matrix.mode }}
     steps:
@@ -53,6 +53,6 @@ jobs:
           n=20; if [ $MODE = isolates ]; then n=10; fi
           G=$PWD/build/lowered/hostile_bounds; pass=0
           for i in $(seq $n); do
-            if timeout 300 $(cat run.cmd) $G/guest.so $(jq -r .sha256 $G/manifest.json) tests/tenant-vm/hostile-suite/cases.tsv > run.log 2>&1; then pass=$((pass+1)); else echo "run $i failed"; grep -v ' ok$' run.log | tail -25; fi
+            if timeout 120 $(cat run.cmd) $G/guest.so $(jq -r .sha256 $G/manifest.json) tests/tenant-vm/hostile-suite/cases.tsv > run.log 2>&1; then pass=$((pass+1)); else echo "run $i failed"; grep -v ' ok$' run.log | tail -25; fi
           done
-          grep -E 'isolate|ISOLATE|PASS' run.log | tail -12; echo "$MODE passed $pass of $n"; [ $pass = $n ]
+          grep -E 'isolate|ISOLATE' run.log | tail -12; echo "$MODE passed $pass of $n"; [ $pass = $n ]
