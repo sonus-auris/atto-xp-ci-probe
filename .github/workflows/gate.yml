@@ -1,0 +1,49 @@
+name: wrong-programs
+on: push
+permissions:
+  contents: read
+jobs:
+  wrong:
+    name: ${{ matrix.bug }} ${{ matrix.seed }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        bug: [none, decides-alone, none-means-no, lost-means-no]
+        seed: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {path: probe, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: 8ff77d953936ca427c48a3c4375e009fa9fbef69, path: log, persist-credentials: false}
+      - env:
+          BUG: ${{ matrix.bug }}
+          ATTO_CHAOS_SEED: ${{ matrix.seed }}
+          ATTO_CHAOS_SECONDS: 60
+        run: |
+          cd log; [ "$BUG" = none ] || bash ../probe/wrong-prog.sh "$BUG"; cd net; cargo test --locked --test groups --no-run
+          set +e
+          cargo test --locked --test groups -- --nocapture > out 2>&1; s=$?
+          echo "WRONG $BUG seed $ATTO_CHAOS_SEED exit=$s $(grep -h -A2 'panicked at tests' out | tr '\n' ' ' | cut -c1-250) $(grep -h 'transfers, ' out)"
+          [ "$BUG" != none ] || [ $s = 0 ] || tail -60 out
+  steps:
+    name: ${{ matrix.bug }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        bug: [none, step-none-means-no, step-pays-early, step-follows-first]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {path: probe, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: 8ff77d953936ca427c48a3c4375e009fa9fbef69, path: log, persist-credentials: false}
+      - env:
+          BUG: ${{ matrix.bug }}
+        run: |
+          cd log; [ "$BUG" = none ] || bash ../probe/wrong-prog.sh "$BUG"; cargo test --locked --test prepared --no-run
+          set +e
+          cargo test --locked --test prepared every_step -- --nocapture > out 2>&1; s=$?
+          echo "WRONG $BUG exit=$s $(grep -h -A3 'panicked at tests' out | tr '\n' ' ' | cut -c1-300) $(grep -h 'states' out | tr '\n' ' ')"
