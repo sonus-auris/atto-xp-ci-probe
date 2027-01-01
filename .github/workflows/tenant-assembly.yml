@@ -1,48 +1,10 @@
-name: std.fs for native programs
+name: layouts of kept locals
 on:
   push:
-    branches: ['ci/std-fs']
+    branches: ['ci/kept-locals']
 permissions:
   contents: read
 jobs:
-  programs:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        sanitize: ['0', '1', thread]
-        suites: [files-v1 tasks-v1 task-scope-v1, actor-pools-v1 actor-tasks-v1 enum-actors-v1 expect-v1 protocol-actors-v1 if-forms-v1, threads]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
-    env:
-      SANITIZE: ${{ matrix.sanitize }}
-      SUITES: ${{ matrix.suites }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.cranelift
-          ref: 1092f99e446c3fdd07a22aa0633a5152b7fc2f5d
-          path: crt
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.llvm
-          ref: 7667f97b0b07b9c355a77272603574057aab0826
-          path: llvm
-          persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang libsqlite3-dev
-      - name: Compile and run the programs
-        run: |
-          set -euo pipefail
-          sudo sysctl -w vm.mmap_rnd_bits=28
-          cd crt
-          cargo build --locked --bin attoc-cranelift
-          export ATTO_LLVM_ROOT="$GITHUB_WORKSPACE/llvm"
-          if [ "$SUITES" = threads ]; then
-            scripts/test-native-threads.sh target/debug/attoc-cranelift "$RUNNER_TEMP/threads"
-          else
-            scripts/test-native-programs.sh target/debug/attoc-cranelift "$RUNNER_TEMP/programs" $SUITES
-          fi
   compiler-tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -50,7 +12,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.cranelift
-          ref: 1092f99e446c3fdd07a22aa0633a5152b7fc2f5d
+          ref: 5ee4339147dca1e7a7268dc49f2cef19b6744ab3
           persist-credentials: false
       - name: Run every test program of the compiler
         run: |
@@ -59,35 +21,3 @@ jobs:
           cargo test --locked --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/log" | grep -E "FAILED|panicked|^error" || true
           grep -E "^test result" "$RUNNER_TEMP/log" | awk '{p+=$4;f+=$6} END {print p" passed, "f" failed"; exit f>0||p<1700}'
           if grep -E "^error" "$RUNNER_TEMP/log"; then exit 1; fi
-  library-guests:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.cranelift
-          ref: 1092f99e446c3fdd07a22aa0633a5152b7fc2f5d
-          path: crt
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.llvm
-          ref: 7667f97b0b07b9c355a77272603574057aab0826
-          path: llvm
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-common-source
-          ref: 2fad70e367935077d230875cfa601a70b39e7e00
-          path: common
-          persist-credentials: false
-      - name: Run the guests of the shared library and compare with the recorded results
-        run: |
-          set -euo pipefail
-          cargo build --locked --bin orescranelift --manifest-path crt/Cargo.toml
-          compiler="env ATTO_NATIVE_RUNTIME=$PWD/llvm/src/main/cpp/oreslang/runtime sh $PWD/crt/scripts/compile-nominal-aot.sh $PWD/crt/target/debug/orescranelift"
-          cd common
-          cargo build --release --locked --manifest-path tools/atto-guests/Cargo.toml
-          guests=tools/atto-guests/target/release/atto-guests
-          "$guests" run --backend cranelift --compiler "$compiler" --revision 1092f99e446c3fdd07a22aa0633a5152b7fc2f5d --jobs 4 --timeout 120 --out "$RUNNER_TEMP/cranelift.tsv"
-          "$guests" gate --baseline contracts/stdlib-guests-v1/results/cranelift.tsv --results "$RUNNER_TEMP/cranelift.tsv"
