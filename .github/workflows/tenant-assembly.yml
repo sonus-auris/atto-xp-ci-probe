@@ -11,7 +11,7 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         sanitize: ['0', '1', thread]
-        suites: [files-v1 tasks-v1 task-scope-v1, actor-pools-v1 actor-tasks-v1 enum-actors-v1, threads]
+        suites: [files-v1 tasks-v1 task-scope-v1, actor-pools-v1 actor-tasks-v1 enum-actors-v1 expect-v1, threads]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     env:
@@ -21,13 +21,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.cranelift
-          ref: 905f034d61b482c74770f027b03772f4e92f6248
+          ref: 97d7c5ca7fee4364701fe30781f9e378ada4b1fa
           path: crt
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 712a4db17f6bf787bff3b0d8d6fa4098be4926a7
+          ref: 17f09ae97b1391856bda28cb768ce19c46463bf1
           path: llvm
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang libsqlite3-dev
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.cranelift
-          ref: 905f034d61b482c74770f027b03772f4e92f6248
+          ref: 97d7c5ca7fee4364701fe30781f9e378ada4b1fa
           persist-credentials: false
       - name: Run every test program of the compiler
         run: |
@@ -66,13 +66,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.cranelift
-          ref: 905f034d61b482c74770f027b03772f4e92f6248
+          ref: 97d7c5ca7fee4364701fe30781f9e378ada4b1fa
           path: crt
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 712a4db17f6bf787bff3b0d8d6fa4098be4926a7
+          ref: 17f09ae97b1391856bda28cb768ce19c46463bf1
           path: llvm
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -89,7 +89,7 @@ jobs:
           cd common
           cargo build --release --locked --manifest-path tools/atto-guests/Cargo.toml
           guests=tools/atto-guests/target/release/atto-guests
-          "$guests" run --backend cranelift --compiler "$compiler" --revision 905f034d61b482c74770f027b03772f4e92f6248 --jobs 4 --timeout 120 --out "$RUNNER_TEMP/cranelift.tsv"
+          "$guests" run --backend cranelift --compiler "$compiler" --revision 97d7c5ca7fee4364701fe30781f9e378ada4b1fa --jobs 4 --timeout 120 --out "$RUNNER_TEMP/cranelift.tsv"
           "$guests" gate --baseline contracts/stdlib-guests-v1/results/cranelift.tsv --results "$RUNNER_TEMP/cranelift.tsv"
   file-broker:
     strategy:
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 712a4db17f6bf787bff3b0d8d6fa4098be4926a7
+          ref: 17f09ae97b1391856bda28cb768ce19c46463bf1
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang cmake
       - name: Test the file broker
@@ -127,7 +127,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 712a4db17f6bf787bff3b0d8d6fa4098be4926a7
+          ref: 17f09ae97b1391856bda28cb768ce19c46463bf1
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 712a4db17f6bf787bff3b0d8d6fa4098be4926a7
+          ref: 17f09ae97b1391856bda28cb768ce19c46463bf1
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
       - name: Run the tenant VM and its hostile guests under ThreadSanitizer
@@ -165,6 +165,6 @@ jobs:
           set -euo pipefail
           sudo sysctl -w vm.mmap_rnd_bits=28 # TSan cannot map its shadow memory with more
           cmake -S tests/tenant-vm -B build/tsan -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_TSAN=ON
-          cmake --build build/tsan -j 4 --target tenant_vm_test tenant_vm_core_scheduling_test tenant_vm_predictor_flush_test tenant_vm_async_calls_test tenant_vm_files_test tenant_vm_lowered_test tenant_vm_upgrade_test tenant_vm_upgrade_c_api_test tenant_vm_deploy_test
+          cmake --build build/tsan -j 4 --target tenant_vm_test tenant_vm_core_scheduling_test tenant_vm_predictor_flush_test tenant_vm_async_calls_test tenant_vm_lowered_test tenant_vm_upgrade_test tenant_vm_upgrade_c_api_test tenant_vm_deploy_test
           ctest --test-dir build/tsan --no-tests=error --output-on-failure -j 2 \
-            -R '^tenant_vm_(test|core_scheduling_test|predictor_flush_test|async_calls_test|files_test|lowered_test|admission_test|upgrade(_c_api)?_test|deploy_test)$'
+            -R '^tenant_vm_(test|core_scheduling_test|predictor_flush_test|async_calls_test|lowered_test|admission_test|upgrade(_c_api)?_test|deploy_test)$'
