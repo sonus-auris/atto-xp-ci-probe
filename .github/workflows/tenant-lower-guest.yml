@@ -4,19 +4,20 @@ on:
     branches: ['ci/tenant-lower-guest']
 permissions:
   contents: read
-env: { NEW: 578ae1d69258da05749c873b313a9b3416d5aa7c, OLD: eb6a87ba38d3586cd1331ca6ea54a3f2a403b2f9 }
+env: { NEW: c109af1089e0eb8206f584eccc4ad5ce68ad0b12, OLD: 373fdd097019ce5ba6d72013f570bfdeb3880c37 }
 jobs:
   suite:
     strategy:
       fail-fast: false
       matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
     runs-on: ${{ matrix.runner }}
+    defaults: { run: { shell: bash } }
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 578ae1d69258da05749c873b313a9b3416d5aa7c, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: c109af1089e0eb8206f584eccc4ad5ce68ad0b12, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: eb6a87ba38d3586cd1331ca6ea54a3f2a403b2f9, path: old, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 373fdd097019ce5ba6d72013f570bfdeb3880c37, path: old, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq
       - name: Lint
         run: cd llvm/tools/tenant-vm/lower-guest && cargo --version && cargo fmt --check && cargo clippy --locked --all-targets -q -- -D warnings
@@ -45,6 +46,14 @@ jobs:
           one speculation $T/speculation.wat; one speculation_mispredicted $T/speculation.wat --test-define ORES_VM_TEST_MISPREDICT=1
           one speculation_unclamped $T/speculation.wat --test-define ORES_VM_TEST_MISPREDICT=1 --test-define ORES_VM_TEST_NO_CLAMP=1
           echo "identical libraries and manifests: $same of $all"; [ $same = $all ]
+      - name: The crashing test, with and without crash dumps
+        if: ${{ !cancelled() }}
+        run: |
+          cat /proc/sys/kernel/core_pattern
+          for v in old llvm; do
+            clang++ -std=c++20 -O2 -DORES_VM_TEST_MISPREDICT -DORES_VM_TEST_NO_CLAMP -I $v/src/main/cpp $v/tests/tenant-vm/host_speculation_test.cpp $v/src/main/cpp/oreslang/runtime/TenantVm.cpp -pthread -o spec_$v
+            s=$(date +%s%N); ./spec_$v; echo "CRASHING_TEST $v $(( ($(date +%s%N)-s)/1000000 )) ms"
+          done
       - name: Tests
         if: ${{ !cancelled() }}
         run: ctest --test-dir build --no-tests=error --output-on-failure -j2 | grep -vE '^ +Start'
