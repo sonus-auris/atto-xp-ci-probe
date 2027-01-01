@@ -15,7 +15,7 @@ jobs:
     steps:
       - run: |
           f() { git init -q $1; git -C $1 remote add origin https://github.com/atto-lang/$2.git; git -C $1 fetch -q --depth 1 origin $3; git -C $1 checkout -q --detach FETCH_HEAD; git -C $1 log -1 --oneline; }
-          f rs atto-source.rs 553e138b3eefcf22122b6fe51e20947dbb6ab966; f tenant-vm atto-source.llvm 1e0d6e03525b137d70c1904a8e5541f49bfb3d2a
+          f rs atto-source.rs bc8a59df7af7d36798d17742a74551355b4c5a4f; f tenant-vm atto-source.llvm 1e0d6e03525b137d70c1904a8e5541f49bfb3d2a
           rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
       - run: cargo +1.99.1 fmt --check
         working-directory: rs/nominal/${{ matrix.dir }}
