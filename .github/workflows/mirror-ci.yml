@@ -1,0 +1,31 @@
+name: .NET mirror CI
+on: { push: { branches: ['mirror/net-*'] } }
+permissions: { contents: read }
+concurrency: { group: '${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Restore the source tree exactly
+        run: rm -rf .github/workflows && mv .mirror-workflows .github/workflows
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet build -c Release verification/Ores.Net.Tests
+      - run: dotnet run -c Release --no-build --project verification/Ores.Net.Tests
+      - name: Runtime tests
+        if: '!cancelled()'
+        run: |
+          status=0
+          for p in $(git ls-files 'verification/**/*.csproj' 'tests/**/*.csproj' | xargs grep -lE 'Microsoft.NET.Test.Sdk|xunit' || true); do echo "::group::$p"; dotnet test "$p" -c Release || status=1; echo "::endgroup::"; done
+          exit $status
+      - name: Direct compiler guests (inline tasks, results, permissions)
+        if: "!cancelled() && matrix.os == 'ubuntu-24.04'"
+        run: |
+          status=0
+          for s in test-cil-guest test-inline-task-cil-guest test-mutex-cil-admission test-result-int-parse-host; do echo "::group::$s"; bash scripts/$s.sh || { echo "SCRIPT_FAILED $s"; status=1; }; echo "::endgroup::"; done
+          python3 contracts/v1/verify_scoped_permissions.py --validate-only && python3 contracts/v1/test_verify_scoped_permissions.py || status=1
+          exit $status
