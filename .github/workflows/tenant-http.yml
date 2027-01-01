@@ -1,7 +1,7 @@
-name: Files for a tenant
+name: HTTP for tenants
 on:
   push:
-    branches: ['ci/tenant-commit']
+    branches: ['ci/tenant-http']
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 777a163a5ef17ce650d1836042d22b207711e67a, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: ba2ce560200bc707d4c8f04258c09a16373eff5a, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: ed4bef09a93afc53c9d8f2aa8684e5767a04fe40, path: rs, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev && sudo sysctl -w vm.mmap_rnd_bits=28
@@ -31,8 +31,8 @@ jobs:
         run: |
           case ${{ matrix.build }} in
             plain) o="-DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19"; t="";;
-            asan) o=-DTENANT_VM_SANITIZE=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test tenant_vm_services_test tenant_vm_files_test";;
-            tsan) o=-DTENANT_VM_TSAN=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test tenant_vm_services_test tenant_vm_files_test";;
+            asan) o=-DTENANT_VM_SANITIZE=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test tenant_vm_services_test tenant_vm_files_test tenant_vm_http_test tenant_vm_http_policy_test";;
+            tsan) o=-DTENANT_VM_TSAN=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test tenant_vm_services_test tenant_vm_files_test tenant_vm_http_test tenant_vm_http_policy_test";;
           esac
           wat2wasm --version
           cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm $o
@@ -65,8 +65,13 @@ jobs:
           mkdir -p llvm/build && ln -s $PWD/rs llvm/build/rs && cd llvm
           cargo build --locked --release --manifest-path build/rs/nominal/wasm/Cargo.toml
           cmake -S tests/tenant-vm -B build/core -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-            -DTENANT_VM_TYPED_COMPILER="$PWD/build/rs/nominal/wasm/target/release/atto-nominal-wasm"
+            -DTENANT_VM_TYPED_COMPILER="$PWD/build/rs/nominal/wasm/target/release/atto-nominal-wasm"  -DTENANT_VM_REQUIRE_TLS=ON
           cmake --build build/core -j 4 --target tenant_vm_test tenant_vm_signal_chaining_test tenant_vm_async_calls_test tenant_vm_hostile_suite tenant_vm_host_speculation_test \
-            tenant_vm_host_speculation_mispredicted_test tenant_vm_host_speculation_unclamped_test tenant_vm_types_test tenant_vm_typed_suite tenant_vm_services_test tenant_vm_files_test tenant_vm_limits_test
+            tenant_vm_host_speculation_mispredicted_test tenant_vm_host_speculation_unclamped_test tenant_vm_types_test tenant_vm_typed_suite tenant_vm_services_test tenant_vm_files_test tenant_vm_http_test tenant_vm_http_policy_test tenant_vm_limits_test
           ctest --test-dir build/core --no-tests=error -V \
-            -R '^tenant_vm_(test|signal_chaining_test|async_calls_test|hostile_suite|host_speculation(_mispredicted|_unclamped)?_test|types_test|typed_suite|services_test|files_test|limits_test)$'
+            -R '^tenant_vm_(test|signal_chaining_test|async_calls_test|hostile_suite|host_speculation(_mispredicted|_unclamped)?_test|types_test|typed_suite|services_test|files_test|http_test|http_policy_test|limits_test)$'
+      - name: HTTP through the C API, 20 runs
+        if: "!cancelled()"
+        run: |
+          export ASAN_OPTIONS=detect_leaks=1; build/tenant_vm_http_policy_test; p=0
+          for i in $(seq 20); do timeout 100 build/tenant_vm_http_test build/lowered > run.log 2>&1 && p=$((p+1)) || { grep -E 'FAIL|ERROR|WARNING|SUMMARY' -A12 run.log | head -60; tail -3 run.log; }; done; cat run.log | tail -14; echo "http passed $p of 20"; [ $p = 20 ]
