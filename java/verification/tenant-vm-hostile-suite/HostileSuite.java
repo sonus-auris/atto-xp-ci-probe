@@ -259,12 +259,14 @@ public final class HostileSuite {
             System.err.println("usage: LIBTENANTVM GUEST_LIBRARY SHA256 CASES_TSV");
             System.exit(2);
         }
+        System.exit(runAll(args));
+    }
+
+    static int runAll(String[] args) throws Exception {
         Path core = Path.of(args[0]).toAbsolutePath(), guestFile = Path.of(args[1]);
-        int exit;
         try (TenantVmHost host = new TenantVmHost(core, 8, 1000);
                 TenantGuest guest = host.loadGuest(guestFile, args[2], GuestTrust.REVIEWED)) {
-            exit = new HostileSuite(host, guest).run(core, guestFile, args[2], args[3]);
+            return new HostileSuite(host, guest).run(core, guestFile, args[2], args[3]);
         }
-        System.exit(exit);
     }
 }
