@@ -22,7 +22,7 @@ static bool available(void)
 static int flush(void)
 {
 	// Indirect Branch Predictor Barrier. The safe form reports a processor or hypervisor that refuses it.
-	return wrmsrl_safe(MSR_IA32_PRED_CMD, PRED_CMD_IBPB) ? -EIO : 0;
+	return wrmsr_safe(MSR_IA32_PRED_CMD, PRED_CMD_IBPB, 0) ? -EIO : 0;
 }
 #elif defined(CONFIG_ARM64)
 #include <asm/barrier.h>
@@ -34,12 +34,12 @@ static bool available(void)
 }
 static int flush(void)
 {
-	// What was learned at EL0 by this address space must not steer it from here on. Bits: EL 25-24 = 0 for EL0,
-	// ASID 15-0, GVMID 48 to cover every VMID of this machine as the hypervisor allows it.
-	u64 context = (read_sysreg(ttbr1_el1) >> 48) & 0xffff;
+	// What programs (EL0, bits 25-24 = 0) did before must not steer what runs after this. Bit 16 means all address
+	// spaces, so it does not matter which number this process has. Bit 26 is the non-secure world.
+	const u64 context = BIT(26) | BIT(16);
 
 	asm volatile("dsb ish\n\t"
-		     "sys #3, c7, c3, #4, %0\n\t" // CFP RCTX: where branches go
+		     "sys #3, c7, c3, #4, %0\n\t" // CFP RCTX
 		     "dsb ish\n\tisb" : : "r" (context));
 	return 0;
 }
