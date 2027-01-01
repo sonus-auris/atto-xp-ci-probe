@@ -62,7 +62,7 @@ jobs:
             cp -R build/lowered both-$b; cp -R build/assembly/$b/atto_programs both-$b/ # the isolates' other suites need their own guests
             for h in ${{ matrix.host }}; do
               want=1; [ $h = isolates ] && want=7; p=0
-              for i in $(seq 5); do t0=$SECONDS; host $h both-$b $A > run.log 2>&1; e=$?; echo "round $i: exit $e, $((SECONDS-t0)) s"; [ $e = 0 ] && [ $(grep -c 'ATTO_SUITE_PASS: 10 cases' run.log) = $want ] && p=$((p+1)) || { echo "$h $b failed"; grep -v ' ok$' run.log | tail -25; }; done
+              for i in $(seq 5); do t0=$SECONDS; e=0; host $h both-$b $A > run.log 2>&1 || e=$?; echo "round $i: exit $e, $((SECONDS-t0)) s"; [ $e = 0 ] && [ $(grep -c 'ATTO_SUITE_PASS: 10 cases' run.log) = $want ] && p=$((p+1)) || { echo "$h $b failed"; grep -v ' ok$' run.log | tail -25; }; done
               echo "RESULT $h with guests from $b: passed $p of 5"; [ $p = 5 ] || bad=1
               if host $h both-$b wrong.tsv > run.log 2>&1; then echo "RESULT $h accepted a wrong table"; bad=1; else echo "RESULT $h refused a wrong table: $(grep -m1 FAIL run.log)"; fi
             done
