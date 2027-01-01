@@ -1,0 +1,31 @@
+name: "claude net arrow guests"
+on:
+  push:
+    branches: ["mirror/claude-net-arrow-guests"]
+permissions:
+  contents: read
+jobs:
+  guests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-common-source, ref: e8d6567e1f57f6e035c4318fb6bd180b4e3649ac, path: common, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.net, ref: ec55a76d7d2840f3d8692c54dfff8f8611864e82, path: net, persist-credentials: false }
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with: { dotnet-version: '10.0.x' }
+      - name: Shared library guests
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p out; out=$PWD/out; net=$PWD/net
+          (cd "$RUNNER_TEMP" && dotnet build "$net/compiler/Ores.Net.Compiler" -c Release -o nc -v q -nologo && dotnet build "$net/runtime/Ores.Net.Runtime.Http" -c Release -o nr -v q -nologo) || exit 1
+          cd common; cargo build -q --manifest-path tools/atto-guests/Cargo.toml || exit 1
+          g=$(find . -path '*debug/atto-guests' -type f | head -1)
+          "$g" run --backend net --compiler "sh $net/scripts/compile-shared-program.sh $RUNNER_TEMP/nc $RUNNER_TEMP/nr" --revision ec55a76d7d2840f3d8692c54dfff8f8611864e82 --jobs 4 --out "$out/net.tsv" > "$out/run.log" 2>&1; echo "run=$?"
+          "$g" gate --baseline contracts/stdlib-guests-v1/results/net.tsv --results "$out/net.tsv" 2>&1 | tee "$out/gate.log"
+          grep -v '^#' "$out/net.tsv" | cut -f2 | sort | uniq -c
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: guests, path: out/, retention-days: 3 }
