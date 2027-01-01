@@ -18,11 +18,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: ed4bef09a93afc53c9d8f2aa8684e5767a04fe40, path: rs, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.net, ref: 2896673decbcb35675c79db0cd08ecd5924c9c22, path: net, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.net, ref: e6b852725cec1cb9831b626a049792fb9a99c455, path: net, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.cranelift, ref: 9b73789c000541259b1574293e3218f7666bf455, path: cranelift, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.cranelift, ref: 52aa84fb091a16cad5cbba01b49183660b83ef07, path: cranelift, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.java, ref: bd7661f177eb8477f14ad5b05ee9eb1309a230b8, path: java, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.java, ref: c95cecd3d63b00dc5b545cb6a1b820cb08249e17, path: java, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev
       - name: Compilers, from source
         run: |
@@ -124,6 +124,7 @@ jobs:
             run ../files-$n/in/a.txt --allow-read --allow-write; is "a path with .." invalid_path
             run in/a.txt --allow-write=out; is "nothing allowed to read" permission_denied
             run in/a.txt --allow-read=in; is "nothing allowed to write" ""
+            run in/a.txt --allow-read=in --deny-read --allow-write=out; is "everything denied" permission_denied
             cd $R; }
           check net-jit dotnet $R/r-net/atto-tenant-run.dll --core $L; check net-aot $R/r-aot/atto-tenant-run --core $L
           check rust $R/cranelift/native/tenancy/target/release/atto-tenant-run
@@ -149,7 +150,8 @@ jobs:
             run "a denied name" permission_denied http://a.example/ --allow-net=127.0.0.1,a.example "--deny-net=*.example"
             run "TLS with the certificates of the system" "200 <!doctype html>*" https://example.com/ --allow-net=127.0.0.1,example.com
             run "TLS with others" tls https://example.com/ --allow-net=127.0.0.1,example.com --ca-file $R/other.pem
-            for o in "--allow-net=a.com" "--http 0 --deny-net" "--http 0 --allow-net=" "--http 0 --allow-net=http://a.com" "--http 0 --ca-file /none.pem"; do
+            run "everything denied" "" http://127.0.0.1:$P/page --allow-net=127.0.0.1 --deny-net
+            for o in "--allow-net=a.com" "--http 0 --deny-net=" "--http 0 --allow-net=a.com,,b.com" "--http 0 --allow-net=" "--http 0 --allow-net=http://a.com" "--http 0 --ca-file /none.pem"; do
               s=0; "${cmd[@]}" $o $C -- --typed-compiler atto-nominal-wasm --scratch-bytes 131072 > run.log 2>&1 || s=$?; echo "$n ok: $o: $s $(head -1 run.log)"; [ $s = 2 ] || { echo "$n FAIL: status $s"; bad=1; }; done; }
           set +e
           check net-jit dotnet $R/r-net/atto-tenant-run.dll --core $L; check net-aot $R/r-aot/atto-tenant-run --core $L
