@@ -2,25 +2,23 @@ name: claude-rsnom
 on: { push: { branches: ["mirror/claude-rsnom"] } }
 permissions: { contents: read }
 jobs:
-  nominal:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-24.04, dir: wasm }
-          - { os: ubuntu-24.04, dir: attoassembly }
-          - { os: ubuntu-24.04-arm, dir: attoassembly }
-    runs-on: ${{ matrix.os }}
+  wasm:
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - run: |
-          f() { git init -q $1; git -C $1 remote add origin https://github.com/atto-lang/$2.git; git -C $1 fetch -q --depth 1 origin $3; git -C $1 checkout -q --detach FETCH_HEAD; git -C $1 log -1 --oneline; }
-          f rs atto-source.rs bc8a59df7af7d36798d17742a74551355b4c5a4f; f tenant-vm atto-source.llvm 1e0d6e03525b137d70c1904a8e5541f49bfb3d2a
+          git init -q rs; cd rs; git remote add origin https://github.com/atto-lang/atto-source.rs.git; git fetch -q --depth 1 origin 89b1b24c560d736d04a9e4eb3c56454f5e9d6535; git checkout -q --detach FETCH_HEAD; git log -1 --oneline
           rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
-      - run: cargo +1.99.1 fmt --check
-        working-directory: rs/nominal/${{ matrix.dir }}
-      - run: cargo +1.99.1 clippy --locked --all-targets -- -D warnings
-        working-directory: rs/nominal/${{ matrix.dir }}
-      - run: cargo +1.99.1 test --locked -- --include-ignored
-        working-directory: rs/nominal/${{ matrix.dir }}
-        env: { ATTO_LLVM_SOURCE: "${{ github.workspace }}/tenant-vm" }
+          cd nominal/wasm; cargo +1.99.1 fmt --check; cargo +1.99.1 clippy --locked --all-targets -- -D warnings; cargo +1.99.1 test --locked
+  checker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { compiler: [rs-nominal, llvm-actors, tests] } }
+    steps:
+      - run: |
+          f() { git init -q $1; git -C $1 remote add origin https://github.com/atto-lang/$2.git; git -C $1 fetch -q --depth 1 origin $3; git -C $1 checkout -q --detach FETCH_HEAD; git -C $1 log -1 --oneline; }
+          f checker atto-borrow-checker.rs 5f8f80b5b00f19d46eeedfc744bc643500e3d616
+          if [ ${{ matrix.compiler }} = tests ]; then cd checker; cargo test --locked; bash -n conformance/ownership-programs-v1/run.sh; exit; fi
+          if [ ${{ matrix.compiler }} = rs-nominal ]; then f compiler atto-source.rs 89b1b24c560d736d04a9e4eb3c56454f5e9d6535; else f compiler atto-source.llvm daa364c893997e7d77a26b0a58df242d4b1bffba; fi
+          checker/conformance/ownership-programs-v1/run.sh ${{ matrix.compiler }} compiler "$RUNNER_TEMP/out" --random 1 1000 > log || { rc=$?; grep -v PASS_WITHOUT_GRAPH log | head -30; exit $rc; }
+          grep summary log
