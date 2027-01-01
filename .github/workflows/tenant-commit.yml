@@ -16,9 +16,9 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: f5773674ec1547c35759ef57b1932488c334c42d, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 32b0327a47994cc372c58d4f2f3e1541f806d4f7, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.rs, ref: 1787b899172c61552d44c8daa3b0a355066f59cb, path: rs, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.rs, ref: 933d700fa6295432cb5b9988a84367b61a90d0de, path: rs, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev && sudo sysctl -w vm.mmap_rnd_bits=28
       - name: Typed compiler
         run: cargo build --locked -q --release --manifest-path rs/nominal/wasm/Cargo.toml && find rs/nominal/wasm/target/release -maxdepth 1 -type f
@@ -34,8 +34,8 @@ jobs:
         run: |
           case ${{ matrix.build }} in
             plain) o="-DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19"; t="";;
-            asan) o=-DTENANT_VM_SANITIZE=ON; t="--target tenant_vm_lowered_test tenant_vm_test";;
-            tsan) o=-DTENANT_VM_TSAN=ON; t="--target tenant_vm_lowered_test tenant_vm_test";;
+            asan) o=-DTENANT_VM_SANITIZE=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test tenant_vm_typed_suite";;
+            tsan) o=-DTENANT_VM_TSAN=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test tenant_vm_typed_suite";;
           esac
           wat2wasm --version
           cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm $o
@@ -43,7 +43,7 @@ jobs:
       - name: Tests
         run: |
           if [ ${{ matrix.build }} = plain ]; then ctest --test-dir build --no-tests=error --output-on-failure -j 2; else
-            export ASAN_OPTIONS=detect_leaks=0; build/tenant_vm_test; build/tenant_vm_lowered_test build/lowered; fi
+            export ASAN_OPTIONS=detect_leaks=0; build/tenant_vm_test; build/tenant_vm_lowered_test build/lowered; build/tenant_vm_types_test llvm/tests/tenant-vm/typed-frames.tsv; build/tenant_vm_typed_suite build/lowered llvm/tests/tenant-vm/atto-suite/typed-cases.tsv; fi
       - name: Kills and commits, 30 runs
         run: |
           p=0; for i in $(seq 30); do ok=1; for c in kills_never_part_the_state_from_its_messages a_held_message_has_its_place_in_the_mailbox a_held_message_can_outlive_its_target; do ASAN_OPTIONS=detect_leaks=0 timeout 120 build/tenant_vm_test $c > run.log 2>&1 || { ok=0; grep -vE "OK|RUN" run.log | head -20; }; done; p=$((p+ok)); done; echo "commit passed $p of 30"; [ $p = 30 ]
