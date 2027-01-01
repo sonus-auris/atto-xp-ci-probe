@@ -1,0 +1,30 @@
+name: "claude rebind library on llvm"
+on:
+  push:
+    branches: ["mirror/claude-rebind-llvm"]
+permissions:
+  contents: read
+jobs:
+  guests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-common-source, ref: 62441bedba8c8e3a9b516b64e2828a8745a3304f, path: common, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: db0c12cedf5b9e54ed8108d762da7c99bbe2f638, path: llvm, persist-credentials: false }
+      - name: Shared library guests
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p out; out=$PWD/out; l=$PWD/llvm
+          rustup toolchain install 1.97.0 --profile minimal --no-self-update
+          cargo +1.97.0 build -q --release --locked --manifest-path llvm/nominal-compiler/Cargo.toml --bin atto-llvm || exit 1
+          cd common; cargo +1.97.0 build -q --release --locked --manifest-path tools/atto-guests/Cargo.toml --target-dir "$RUNNER_TEMP/guests" || exit 1
+          g="$RUNNER_TEMP/guests/release/atto-guests"
+          "$g" run --backend cranelift --compiler "env CC=clang ATTO_RUNTIME_OBJECTS=$RUNNER_TEMP/runtime sh $l/scripts/compile-nominal-aot.sh $l/nominal-compiler/target/release/atto-llvm" --revision db0c12cedf5b9e54ed8108d762da7c99bbe2f638 --jobs 4 --timeout 120 --out "$out/llvm-nominal.tsv" > "$out/run.log" 2>&1; echo "run=$?"
+          "$g" gate --baseline contracts/stdlib-guests-v1/results/llvm-nominal.tsv --results "$out/llvm-nominal.tsv" 2>&1 | tee "$out/gate.log"
+          grep -v '^#' "$out/llvm-nominal.tsv" | cut -f2 | sort | uniq -c
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with: { name: guests, path: out/, retention-days: 3 }
