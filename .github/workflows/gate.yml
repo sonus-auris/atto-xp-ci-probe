@@ -1,0 +1,34 @@
+name: net-mutations
+on: push
+permissions:
+  contents: read
+jobs:
+  mutation:
+    name: ${{ matrix.bug }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        bug: [none, field-order, split-operator]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {path: probe, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.net, ref: 5646165927598f21537674c0f54fc1cfe97f647d, path: net, persist-credentials: false}
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with: {global-json-file: net/global.json}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '24'}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y clang libsqlite3-dev
+          cd net
+          [ ${{ matrix.bug }} = none ] || bash ../probe/net-mut.sh ${{ matrix.bug }}
+          dotnet restore verification/Ores.Net.ActorImageProbe -r linux-x64
+          dotnet build compiler/Ores.Net.Compiler -c Release -o "$RUNNER_TEMP/compiler" --nologo -v q
+          export ORESNET="$RUNNER_TEMP/compiler/oresnet.dll"
+          set +e
+          c=skipped
+          dotnet run --project verification/Ores.Net.Tests -c Release -- --event-sourced-actors > suite.log 2>&1; s=$?
+          tail -3 suite.log | cut -c1-300
+          echo "MUTATION ${{ matrix.bug }} compare=$c suite=$s"
