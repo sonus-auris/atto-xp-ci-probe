@@ -1,0 +1,29 @@
+name: "core-net-trap"
+on: { push: { branches: ["mirror/core-net-trap"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.net, ref: 1a88ba17ada9346c1bf1a7b9024df7c1e10ec87f, persist-credentials: false }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet build compiler/Ores.Net.Compiler -c Release -o "$RUNNER_TEMP/netc" -v q && dotnet build runtime/Ores.Net.Runtime.Http -c Release -o "$RUNNER_TEMP/netr" -v q
+      - name: nominal programs
+        if: always()
+        run: sh ci/test-nominal-programs.sh "$RUNNER_TEMP/netc" "$RUNNER_TEMP/netr"
+      - name: shared programs
+        if: always()
+        run: bash ci/test-shared-programs.sh "$RUNNER_TEMP/netc" "$RUNNER_TEMP/netr" actor-pools-v1 actor-tasks-v1 cleanup-v1 task-scope-v1 tasks-v1 threads-v1 return-owner-v1 enums-v1
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.net, ref: 1a88ba17ada9346c1bf1a7b9024df7c1e10ec87f, persist-credentials: false }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet run --project verification/Ores.Net.Tests -c Release
