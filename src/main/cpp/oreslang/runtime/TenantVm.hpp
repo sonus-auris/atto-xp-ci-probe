@@ -150,6 +150,14 @@ struct TurnResult {
     std::vector<std::uint8_t> payload;
 };
 
+// Hears how one turn ended, exactly once. This runs on a carrier, which also runs guests, with none of the host's
+// locks held. So it must not block, and must not enter another language's runtime.
+class TurnListener {
+public:
+    virtual ~TurnListener() = default;
+    virtual void done(TurnResult result) noexcept = 0;
+};
+
 class TenantVmHost;
 
 // Opaque authority for one VM incarnation, rejected by identity if stale or foreign.
@@ -227,6 +235,8 @@ public:
     VmSpawnResult spawn_actor(const VmHandle& vm, std::uint32_t kind);
     // Never blocks. Exactly one terminal result is delivered per admitted call.
     std::future<TurnResult> call(const VmActor& actor, std::vector<std::uint8_t> payload);
+    // The same without a future. Takes the listener only if the status is Ok. The turn may end before this returns.
+    Status start(const VmActor& actor, std::vector<std::uint8_t> payload, std::unique_ptr<TurnListener>& listener);
     // Queued mail still runs; then the actor's memory is scrubbed and its slot reusable.
     Status stop_actor(const VmActor& actor);
     // Trusted host registration only. The caller must already own a six-layer

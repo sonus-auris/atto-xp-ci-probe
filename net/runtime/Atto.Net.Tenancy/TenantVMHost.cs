@@ -144,6 +144,10 @@ public sealed class TenantVM : IDisposable
     }
 }
 
+/// <summary>How an asynchronous turn ended.</summary>
+/// <param name="Reply">Empty unless the status is <see cref="TenantVMStatus.Ok"/>.</param>
+public readonly record struct TenantTurn(TenantVMStatus Status, byte[] Reply);
+
 /// <summary>An actor of one tenant.</summary>
 public sealed class TenantActor : IDisposable
 {
@@ -165,6 +169,13 @@ public sealed class TenantActor : IDisposable
             return status;
         }
     }
+
+    /// <summary>
+    /// Runs one turn without holding a thread. The input is copied before this returns. The task always completes, also if
+    /// the tenant ends, and a refused turn completes at once with its status. The turn keeps its tenant from being
+    /// collected, but disposing the tenant still ends it.
+    /// </summary>
+    public Task<TenantTurn> CallAsync(ReadOnlySpan<byte> input) => new PendingTurn(_handle).Start(input);
 
     /// <summary>Lets the mail that is already queued run, then ends the actor. Does not wait.</summary>
     public TenantVMStatus Stop() => TenantVMCore.StopActor(_handle.Host, _handle);

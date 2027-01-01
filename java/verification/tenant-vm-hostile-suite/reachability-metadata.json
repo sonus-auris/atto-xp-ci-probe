@@ -62,6 +62,29 @@
         "parameterTypes": [
           "void*"
         ]
+      },
+      {
+        "returnType": "void*",
+        "parameterTypes": []
+      },
+      {
+        "returnType": "int",
+        "parameterTypes": [
+          "void*",
+          "void*",
+          "int"
+        ]
+      },
+      {
+        "returnType": "int",
+        "parameterTypes": [
+          "void*",
+          "void*",
+          "void*",
+          "int",
+          "void*",
+          "long"
+        ]
       }
     ]
   }

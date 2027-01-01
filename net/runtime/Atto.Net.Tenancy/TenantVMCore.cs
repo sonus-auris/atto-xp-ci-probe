@@ -26,10 +26,10 @@ public sealed class TenantVMException(string action, TenantVMStatus status)
     public TenantVMStatus Status { get; } = status;
 }
 
-/// <summary>The C API of libtenantvm. None of the calls suppress the GC transition, because most can block.</summary>
+/// <summary>The C API of libtenantvm, version 2. None of the calls suppress the GC transition, because most can block.</summary>
 internal static partial class TenantVMCore
 {
-    private const uint RequiredApiVersion = 1;
+    private const uint RequiredApiVersion = 2;
     private const string Library = "tenantvm";
     private static readonly Lock Gate = new();
     private static string? _path;
@@ -89,6 +89,28 @@ internal static partial class TenantVMCore
     internal static partial TenantVMStatus KillRaw(nint host, nint vm);
     [LibraryImport(Library, EntryPoint = "ores_vm_c_wait_closed")]
     internal static partial int WaitClosed(nint host, VmHandle vm);
+    [LibraryImport(Library, EntryPoint = "ores_vm_c_queue_new")]
+    internal static partial nint QueueNew();
+    [LibraryImport(Library, EntryPoint = "ores_vm_c_queue_free")]
+    internal static partial void QueueFree(nint queue);
+    [LibraryImport(Library, EntryPoint = "ores_vm_c_queue_close")]
+    internal static partial void QueueClose(nint queue);
+    [LibraryImport(Library, EntryPoint = "ores_vm_c_start")]
+    internal static unsafe partial TenantVMStatus Start(nint host, ActorHandle actor, byte* input, uint inputLength, nint queue, nint token);
+    [LibraryImport(Library, EntryPoint = "ores_vm_c_queue_take")]
+    internal static unsafe partial uint QueueTake(nint queue, TurnEnd* ends, uint capacity);
+    [LibraryImport(Library, EntryPoint = "ores_vm_c_turn_end_free")]
+    internal static unsafe partial void TurnEndFree(TurnEnd* end);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct TurnEnd
+    {
+        internal long Token; // a nint, see PendingTurn
+        internal byte* Reply;
+        internal uint ReplyLength;
+        internal TenantVMStatus Status;
+        internal void* Owner;
+    }
 }
 
 // The C API forbids freeing a handle while a call uses it, and wants VMs and actors freed before their host. A
@@ -111,7 +133,8 @@ internal abstract class CoreHandle : SafeHandle
     // Never "invalid", because an empty handle also has to let go of its parent.
     public override bool IsInvalid => false;
     /// <summary>The native host. It stays valid for as long as this handle does.</summary>
-    internal nint Host => _parent is null ? handle : _parent.Host;
+    internal nint Host => Root.handle;
+    internal HostHandle Root => _parent is null ? (HostHandle)this : _parent.Root;
     protected abstract void Free();
     protected sealed override bool ReleaseHandle()
     {
@@ -123,7 +146,30 @@ internal abstract class CoreHandle : SafeHandle
 
 internal sealed class HostHandle() : CoreHandle(null)
 {
-    protected override void Free() => TenantVMCore.HostFree(handle);
+    private readonly Lock _gate = new();
+    private nint _queue;
+
+    /// <summary>Gets the ends of asynchronous turns. Made, with the thread that reads it, when the first one starts.</summary>
+    internal nint Queue
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_queue != 0) return _queue;
+                nint queue = TenantVMCore.QueueNew();
+                if (queue == 0) throw new OutOfMemoryException();
+                // The thread must not reference this handle, or an abandoned host would never be collected.
+                new Thread(() => PendingTurn.Drain(queue)) { IsBackground = true, Name = "tenant VM turns" }.Start();
+                return _queue = queue;
+            }
+        }
+    }
+    protected override void Free()
+    {
+        TenantVMCore.HostFree(handle); // ends every turn that still runs
+        if (_queue != 0) TenantVMCore.QueueClose(_queue);
+    }
 }
 
 internal sealed class GuestHandle() : CoreHandle(null)
@@ -144,4 +190,51 @@ internal sealed class VmHandle(HostHandle host) : CoreHandle(host)
 internal sealed class ActorHandle(VmHandle vm) : CoreHandle(vm)
 {
     protected override void Free() => TenantVMCore.ActorFree(handle);
+}
+
+/// <summary>An asynchronous turn. Its GCHandle is the token of the turn, and keeps the actor from being collected.</summary>
+internal sealed class PendingTurn(ActorHandle actor)
+{
+    // Continuations run on the thread pool, and never on the thread that reads the queue.
+    private readonly TaskCompletionSource<TenantTurn> _source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ActorHandle _actor = actor;
+
+    internal unsafe Task<TenantTurn> Start(ReadOnlySpan<byte> input)
+    {
+        nint queue = _actor.Root.Queue;
+        var token = GCHandle.Alloc(this);
+        bool started = false;
+        try
+        {
+            fixed (byte* from = input)
+            {
+                TenantVMStatus status = TenantVMCore.Start(_actor.Host, _actor, from, (uint)input.Length, queue, GCHandle.ToIntPtr(token));
+                started = status == TenantVMStatus.Ok;
+                return started ? _source.Task : Task.FromResult(new TenantTurn(status, []));
+            }
+        }
+        finally
+        {
+            if (!started) token.Free();
+        }
+    }
+
+    internal static unsafe void Drain(nint queue)
+    {
+        const int Batch = 64;
+        TenantVMCore.TurnEnd* ends = stackalloc TenantVMCore.TurnEnd[Batch];
+        for (uint count; (count = TenantVMCore.QueueTake(queue, ends, Batch)) != 0;)
+        {
+            for (uint i = 0; i < count; ++i)
+            {
+                var token = GCHandle.FromIntPtr((nint)ends[i].Token);
+                var turn = (PendingTurn)token.Target!;
+                token.Free();
+                try { turn._source.SetResult(new(ends[i].Status, new ReadOnlySpan<byte>(ends[i].Reply, (int)ends[i].ReplyLength).ToArray())); }
+                catch (OutOfMemoryException exception) { turn._source.SetException(exception); }
+                TenantVMCore.TurnEndFree(&ends[i]);
+            }
+        }
+        TenantVMCore.QueueFree(queue); // closed, and nobody starts turns on it any more
+    }
 }

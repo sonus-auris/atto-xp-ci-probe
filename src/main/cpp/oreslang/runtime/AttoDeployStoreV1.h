@@ -12,6 +12,10 @@
  */
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define ATTO_DEPLOY_STORE_TEXT 127
 
 typedef struct {
@@ -39,3 +43,7 @@ void atto_deploy_store_sweep_v1(int dir, int (*in_use)(void* context, const uint
 
 void atto_deploy_hex_v1(const uint8_t sha[32], char out[65]);
 int atto_deploy_unhex_v1(const char* text, uint8_t out[32]);   /* exactly 64 lower-case digits */
+
+#ifdef __cplusplus
+}
+#endif

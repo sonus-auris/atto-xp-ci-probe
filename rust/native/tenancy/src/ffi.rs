@@ -1,4 +1,4 @@
-//! `TenantVmCApi.h`, version 1.
+//! `TenantVmCApi.h`, version 2.
 use std::ffi::{c_char, c_void};
 
 pub type Raw = *mut c_void;
@@ -33,4 +33,27 @@ unsafe extern "C" {
     pub fn ores_vm_c_begin_shutdown(host: Raw, vm: Raw) -> i32;
     pub fn ores_vm_c_kill(host: Raw, vm: Raw) -> i32;
     pub fn ores_vm_c_wait_closed(host: Raw, vm: Raw) -> i32;
+    pub fn ores_vm_c_queue_new() -> Raw;
+    pub fn ores_vm_c_queue_free(queue: Raw);
+    pub fn ores_vm_c_queue_close(queue: Raw);
+    pub fn ores_vm_c_start(
+        host: Raw,
+        actor: Raw,
+        input: *const u8,
+        input_length: u32,
+        queue: Raw,
+        token: u64,
+    ) -> i32;
+    pub fn ores_vm_c_queue_take(queue: Raw, ends: *mut TurnEnd, capacity: u32) -> u32;
+    pub fn ores_vm_c_turn_end_free(end: *const TurnEnd);
+}
+
+/// `OresVmCTurnEnd`
+#[repr(C)]
+pub struct TurnEnd {
+    pub token: u64,
+    pub reply: *const u8,
+    pub reply_length: u32,
+    pub status: i32,
+    pub owner: Raw,
 }

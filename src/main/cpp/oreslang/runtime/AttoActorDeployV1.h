@@ -30,6 +30,7 @@
  * SHA-256 names the exact bytes that were loaded; it is not a signature check.
  */
 #include "oreslang/runtime/SourceActorBootstrap.h"
+#include "oreslang/runtime/AttoCanaryDecideV1.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -276,10 +277,6 @@ void atto_deploy_heap_digest_v1(uint64_t schema_fingerprint, const int64_t* fiel
  * Volatile: a controller does not survive the process. */
 #define ATTO_CANARY_MAX_STEPS 16u
 
-typedef enum AttoCanaryActionV1 {
-    ATTO_CANARY_HOLD = 0, ATTO_CANARY_ADVANCE = 1, ATTO_CANARY_ROLLBACK = 2
-} AttoCanaryActionV1;
-
 typedef enum AttoCanaryPhaseV1 {
     ATTO_CANARY_IDLE = 0,
     ATTO_CANARY_RUNNING = 1,
@@ -310,10 +307,6 @@ typedef struct AttoCanaryReportV1 {
     int fenced;
     uint64_t routing_epoch;
 } AttoCanaryReportV1;
-
-AttoCanaryActionV1 atto_canary_decide_v1(
-    int64_t members, int64_t failures, int64_t max_failures, int64_t samples,
-    int64_t min_samples, int64_t elapsed, int64_t max_elapsed);
 
 /* Requires a staged candidate with no traffic. A schema-changing candidate
  * accepts only the single step 10000. */
@@ -403,6 +396,27 @@ AttoReceiptAdmitV1 atto_receipt_admit_v1(int same_namespace, int64_t sequence, i
                                          int64_t high, int retained, int same_request);
 int64_t atto_receipt_issue_v1(int64_t issued);
 int64_t atto_receipt_slot_v1(int64_t sequence, int64_t capacity);
+
+/* The receipts of one deployment target, for a runtime that has its own idea of
+ * a cohort. Not thread-safe; the cohort above keeps its own under its lock. */
+typedef struct AttoDeployReceiptsV1 {
+    uint64_t namespace_id;
+    int64_t issued, high;         /* last sequence issued; highest ever run */
+    struct {
+        AttoDeployRequestV1 request;
+        AttoDeployOperationReceiptV1 receipt; /* sequence 0 = empty slot */
+    } kept[ATTO_DEPLOY_RECEIPT_CAPACITY];
+} AttoDeployReceiptsV1;
+/* Runs a request and fills in the routing that results from it. */
+typedef AttoDeployStatusV1 (*AttoDeployRunV1)(
+    void* target, const AttoDeployRequestV1* request, AttoDeployRoutingReceiptV1* routing);
+AttoDeployStatusV1 atto_deploy_receipts_open_v1(AttoDeployReceiptsV1* receipts);
+AttoDeployStatusV1 atto_deploy_receipts_issue_v1(AttoDeployReceiptsV1* receipts, AttoDeployOperationIdV1* out);
+AttoDeployStatusV1 atto_deploy_receipts_submit_v1(
+    AttoDeployReceiptsV1* receipts, AttoDeployOperationIdV1 operation, const AttoDeployRequestV1* request,
+    AttoDeployRunV1 run, void* target, AttoDeployOperationReceiptV1* out);
+AttoDeployStatusV1 atto_deploy_receipts_status_v1(
+    const AttoDeployReceiptsV1* receipts, AttoDeployOperationIdV1 operation, AttoDeployOperationReceiptV1* out);
 
 /* Releases cohort references on its images (not the actors). */
 void atto_actor_cohort_close_v1(AttoActorCohortV1* cohort);

@@ -10,6 +10,7 @@
 #define _DARWIN_C_SOURCE   /* mkdtemp */
 #endif
 #include "oreslang/runtime/AttoActorDeployV1.h"
+#include "oreslang/runtime/AttoImageFileV1.h"
 #include "oreslang/runtime/AttoImageIdentityV1.h"
 
 #include <dlfcn.h>
@@ -154,6 +155,32 @@ static void* open_copy(const uint8_t* bytes, size_t size) {
     }
     rmdir(directory);
     return dl;
+}
+
+static int read_digested(const char* path, uint8_t** bytes, size_t* size, uint8_t digest[32]) {
+    Sha256 sha;
+    if (!read_file(path, bytes, size)) return 0;
+    sha256_init(&sha);
+    sha256_update(&sha, *bytes, *size);
+    sha256_final(&sha, digest);
+    return 1;
+}
+
+void* atto_image_open_verified_v1(const char* path, const uint8_t sha256[32]) {
+    uint8_t *bytes, digest[32];
+    size_t size;
+    if (!path || !sha256 || !read_digested(path, &bytes, &size, digest)) return NULL;
+    void* library = memcmp(digest, sha256, sizeof digest) == 0 ? open_copy(bytes, size) : NULL;
+    free(bytes);
+    return library;
+}
+
+int atto_file_sha256_v1(const char* path, uint8_t out[32]) {
+    uint8_t* bytes;
+    size_t size;
+    if (!path || !read_digested(path, &bytes, &size, out)) return 0;
+    free(bytes);
+    return 1;
 }
 
 /* ---- images ------------------------------------------------------------ */
@@ -325,12 +352,8 @@ static AttoDeployStatusV1 image_load(
     if (!out || !path || !type_name_ok(actor_type)) return ATTO_DEPLOY_INVALID_ARGUMENT;
     uint8_t* bytes;
     size_t size;
-    if (!read_file(path, &bytes, &size)) return ATTO_DEPLOY_INVALID_ARTIFACT;
     uint8_t digest[32];
-    Sha256 sha;
-    sha256_init(&sha);
-    sha256_update(&sha, bytes, size);
-    sha256_final(&sha, digest);
+    if (!read_digested(path, &bytes, &size, digest)) return ATTO_DEPLOY_INVALID_ARTIFACT;
     void* dl = expected && memcmp(digest, expected, sizeof digest) != 0 ? NULL : open_copy(bytes, size);
     free(bytes);
     if (!dl) return ATTO_DEPLOY_INVALID_ARTIFACT;
@@ -436,14 +459,7 @@ struct AttoActorCohortV1 {
         uint64_t samples, failures;
         int fenced;
     } canary;
-    struct {
-        uint64_t namespace_id;
-        int64_t issued, high;         /* last sequence issued; highest ever run */
-        struct {
-            AttoDeployRequestV1 request;
-            AttoDeployOperationReceiptV1 receipt; /* sequence 0 = empty slot */
-        } kept[ATTO_DEPLOY_RECEIPT_CAPACITY];
-    } operations;
+    AttoDeployReceiptsV1 operations;
     size_t size, capacity;
     Member members[];
 };
@@ -457,8 +473,7 @@ AttoDeployStatusV1 atto_actor_cohort_open_v1(
     if (stable->abi.flags & ATTO_ACTOR_CODE_FLAG_TASK_PROFILE) return ATTO_DEPLOY_INCOMPATIBLE;
     AttoActorCohortV1* c = (AttoActorCohortV1*)calloc(1, sizeof *c + capacity * sizeof(Member));
     if (!c) return ATTO_DEPLOY_RESOURCE_LIMIT;
-    if (getentropy(&c->operations.namespace_id, sizeof c->operations.namespace_id) != 0
-        || c->operations.namespace_id == 0) {
+    if (atto_deploy_receipts_open_v1(&c->operations) != ATTO_DEPLOY_OK) {
         free(c);
         return ATTO_DEPLOY_RESOURCE_LIMIT;
     }
@@ -950,18 +965,6 @@ AttoDeployStatusV1 atto_actor_cohort_set_migration_budget_v1(AttoActorCohortV1* 
 
 /* ---- automatic canary controller --------------------------------------- */
 
-/* Mirrors stdlib/core/canary_control.atto canary_decide; the gate checks both
- * against contracts/v1/hot-deploy/canary-vectors-v1.txt. */
-AttoCanaryActionV1 atto_canary_decide_v1(int64_t members, int64_t failures, int64_t max_failures,
-                                         int64_t samples, int64_t min_samples,
-                                         int64_t elapsed, int64_t max_elapsed) {
-    if (members < 0 || failures < 0 || max_failures < 0 || samples < 0
-        || min_samples < 1 || elapsed < 0 || max_elapsed < 1 || failures > max_failures)
-        return ATTO_CANARY_ROLLBACK;
-    if (members == 0 || samples >= min_samples) return ATTO_CANARY_ADVANCE;
-    return elapsed >= max_elapsed ? ATTO_CANARY_ROLLBACK : ATTO_CANARY_HOLD;
-}
-
 static int64_t clamp_i64(uint64_t v) { return v > INT64_MAX ? INT64_MAX : (int64_t)v; }
 
 /* The host health check sees only candidate members that have completed a turn
@@ -1185,8 +1188,78 @@ static int same_request(const AttoDeployRequestV1* a, const AttoDeployRequestV1*
         && p->healthy == q->healthy && p->context == q->context;
 }
 
-static AttoDeployStatusV1 run_request(AttoActorCohortV1* c, const AttoDeployRequestV1* q,
-                                      AttoDeployRoutingReceiptV1* routing) {
+static AttoReceiptAdmitV1 look_up(const AttoDeployReceiptsV1* r, AttoDeployOperationIdV1 id,
+                                  const AttoDeployRequestV1* request, int64_t* slot) {
+    const int64_t sequence = clamp_i64(id.sequence);
+    *slot = atto_receipt_slot_v1(sequence, ATTO_DEPLOY_RECEIPT_CAPACITY);
+    const int retained = *slot >= 0 && r->kept[*slot].receipt.operation.sequence == id.sequence;
+    return atto_receipt_admit_v1(id.namespace_id == r->namespace_id, sequence, r->issued, r->high, retained,
+        retained && (!request || same_request(request, &r->kept[*slot].request)));
+}
+
+static AttoDeployStatusV1 refused(AttoReceiptAdmitV1 a) {
+    return a == ATTO_RECEIPT_CONFLICT ? ATTO_DEPLOY_OPERATION_CONFLICT
+         : a == ATTO_RECEIPT_EXPIRED ? ATTO_DEPLOY_RECEIPT_EXPIRED
+         : a == ATTO_RECEIPT_UNKNOWN ? ATTO_DEPLOY_OUTCOME_UNKNOWN : ATTO_DEPLOY_INVALID_ARGUMENT;
+}
+
+AttoDeployStatusV1 atto_deploy_receipts_open_v1(AttoDeployReceiptsV1* r) {
+    if (!r) return ATTO_DEPLOY_INVALID_ARGUMENT;
+    memset(r, 0, sizeof *r);
+    return getentropy(&r->namespace_id, sizeof r->namespace_id) == 0 && r->namespace_id
+        ? ATTO_DEPLOY_OK : ATTO_DEPLOY_RESOURCE_LIMIT;
+}
+
+AttoDeployStatusV1 atto_deploy_receipts_issue_v1(AttoDeployReceiptsV1* r, AttoDeployOperationIdV1* out) {
+    if (!r || !out) return ATTO_DEPLOY_INVALID_ARGUMENT;
+    const int64_t next = atto_receipt_issue_v1(r->issued);
+    if (next) r->issued = next;
+    *out = (AttoDeployOperationIdV1){r->namespace_id, (uint64_t)next};
+    return next ? ATTO_DEPLOY_OK : ATTO_DEPLOY_RESOURCE_LIMIT;
+}
+
+AttoDeployStatusV1 atto_deploy_receipts_submit_v1(
+        AttoDeployReceiptsV1* r, AttoDeployOperationIdV1 id, const AttoDeployRequestV1* request,
+        AttoDeployRunV1 run, void* target, AttoDeployOperationReceiptV1* out) {
+    AttoDeployOperationReceiptV1 receipt = {0};
+    AttoDeployRequestV1 wanted;
+    if (out) *out = receipt;
+    if (!r || !run || !request || !canonical_request(request, &wanted)) return ATTO_DEPLOY_INVALID_ARGUMENT;
+    int64_t slot;
+    const AttoReceiptAdmitV1 admit = look_up(r, id, &wanted, &slot);
+    AttoDeployStatusV1 st;
+    if (admit == ATTO_RECEIPT_RUN) {
+        receipt.operation = id;
+        receipt.kind = wanted.kind;
+        st = receipt.status = run(target, &wanted, &receipt.routing);
+        r->high = (int64_t)id.sequence;
+        r->kept[slot].request = wanted;
+        r->kept[slot].receipt = receipt;
+    } else if (admit == ATTO_RECEIPT_REPLAY) {
+        receipt = r->kept[slot].receipt;
+        receipt.replayed = 1;
+        st = receipt.status;
+    } else {
+        st = refused(admit);
+    }
+    if (out) *out = receipt;
+    return st;
+}
+
+AttoDeployStatusV1 atto_deploy_receipts_status_v1(
+        const AttoDeployReceiptsV1* r, AttoDeployOperationIdV1 id, AttoDeployOperationReceiptV1* out) {
+    if (!r || !out) return ATTO_DEPLOY_INVALID_ARGUMENT;
+    memset(out, 0, sizeof *out);
+    int64_t slot;
+    const AttoReceiptAdmitV1 admit = look_up(r, id, NULL, &slot);
+    if (admit != ATTO_RECEIPT_REPLAY) return admit == ATTO_RECEIPT_RUN ? ATTO_DEPLOY_OUTCOME_UNKNOWN : refused(admit);
+    *out = r->kept[slot].receipt;
+    out->replayed = 1;
+    return ATTO_DEPLOY_OK;
+}
+
+static AttoDeployStatusV1 run_locked(AttoActorCohortV1* c, const AttoDeployRequestV1* q,
+                                     AttoDeployRoutingReceiptV1* routing) {
     /* Start and cancel check who owns routing themselves. */
     if (q->kind == ATTO_DEPLOY_OP_CANARY_CANCEL) return canary_cancel_locked(c);
     if (q->kind == ATTO_DEPLOY_OP_CANARY_START)
@@ -1204,81 +1277,41 @@ static AttoDeployStatusV1 run_request(AttoActorCohortV1* c, const AttoDeployRequ
     }
 }
 
-static AttoReceiptAdmitV1 look_up(const AttoActorCohortV1* c, AttoDeployOperationIdV1 id,
-                                  const AttoDeployRequestV1* request, int64_t* slot) {
-    const int64_t sequence = clamp_i64(id.sequence);
-    *slot = atto_receipt_slot_v1(sequence, ATTO_DEPLOY_RECEIPT_CAPACITY);
-    const int retained = *slot >= 0 && c->operations.kept[*slot].receipt.operation.sequence == id.sequence;
-    return atto_receipt_admit_v1(id.namespace_id == c->operations.namespace_id, sequence,
-        c->operations.issued, c->operations.high, retained,
-        retained && (!request || same_request(request, &c->operations.kept[*slot].request)));
-}
-
-static AttoDeployStatusV1 refused(AttoReceiptAdmitV1 a) {
-    return a == ATTO_RECEIPT_CONFLICT ? ATTO_DEPLOY_OPERATION_CONFLICT
-         : a == ATTO_RECEIPT_EXPIRED ? ATTO_DEPLOY_RECEIPT_EXPIRED
-         : a == ATTO_RECEIPT_UNKNOWN ? ATTO_DEPLOY_OUTCOME_UNKNOWN : ATTO_DEPLOY_INVALID_ARGUMENT;
+static AttoDeployStatusV1 run_request(void* cohort, const AttoDeployRequestV1* q, AttoDeployRoutingReceiptV1* routing) {
+    AttoActorCohortV1* c = cohort;
+    const AttoDeployStatusV1 st = run_locked(c, q, routing);
+    routing->routing_epoch = c->epoch;
+    routing->candidate_bps = c->candidate_bps;
+    routing->members = c->size;
+    routing->on_candidate = 0;
+    for (size_t i = 0; i < c->size; ++i) routing->on_candidate += c->members[i].on_candidate != 0;
+    return st;
 }
 
 AttoDeployStatusV1 atto_actor_cohort_operation_issue_v1(AttoActorCohortV1* c, AttoDeployOperationIdV1* out) {
-    if (!c || !out) return ATTO_DEPLOY_INVALID_ARGUMENT;
+    if (!c) return ATTO_DEPLOY_INVALID_ARGUMENT;
     pthread_mutex_lock(&c->mutex);
-    const int64_t next = atto_receipt_issue_v1(c->operations.issued);
-    if (next) c->operations.issued = next;
-    *out = (AttoDeployOperationIdV1){c->operations.namespace_id, (uint64_t)next};
+    const AttoDeployStatusV1 st = atto_deploy_receipts_issue_v1(&c->operations, out);
     pthread_mutex_unlock(&c->mutex);
-    return next ? ATTO_DEPLOY_OK : ATTO_DEPLOY_RESOURCE_LIMIT;
+    return st;
 }
 
 AttoDeployStatusV1 atto_actor_cohort_operation_submit_v1(
         AttoActorCohortV1* c, AttoDeployOperationIdV1 id, const AttoDeployRequestV1* request,
         AttoDeployOperationReceiptV1* out) {
-    AttoDeployOperationReceiptV1 receipt = {0};
-    AttoDeployRequestV1 wanted;
-    if (out) *out = receipt;
-    if (!c || !request || !canonical_request(request, &wanted)) return ATTO_DEPLOY_INVALID_ARGUMENT;
+    if (out) memset(out, 0, sizeof *out);
+    if (!c) return ATTO_DEPLOY_INVALID_ARGUMENT;
     pthread_mutex_lock(&c->mutex);
-    int64_t slot;
-    const AttoReceiptAdmitV1 admit = look_up(c, id, &wanted, &slot);
-    AttoDeployStatusV1 st;
-    if (admit == ATTO_RECEIPT_RUN) {
-        receipt.operation = id;
-        receipt.kind = wanted.kind;
-        st = receipt.status = run_request(c, &wanted, &receipt.routing);
-        receipt.routing.routing_epoch = c->epoch;
-        receipt.routing.candidate_bps = c->candidate_bps;
-        receipt.routing.members = c->size;
-        receipt.routing.on_candidate = 0;
-        for (size_t i = 0; i < c->size; ++i) receipt.routing.on_candidate += c->members[i].on_candidate != 0;
-        c->operations.high = (int64_t)id.sequence;
-        c->operations.kept[slot].request = wanted;
-        c->operations.kept[slot].receipt = receipt;
-    } else if (admit == ATTO_RECEIPT_REPLAY) {
-        receipt = c->operations.kept[slot].receipt;
-        receipt.replayed = 1;
-        st = receipt.status;
-    } else {
-        st = refused(admit);
-    }
+    const AttoDeployStatusV1 st = atto_deploy_receipts_submit_v1(&c->operations, id, request, run_request, c, out);
     pthread_mutex_unlock(&c->mutex);
-    if (out) *out = receipt;
     return st;
 }
 
 AttoDeployStatusV1 atto_actor_cohort_operation_status_v1(
         AttoActorCohortV1* c, AttoDeployOperationIdV1 id, AttoDeployOperationReceiptV1* out) {
-    if (!c || !out) return ATTO_DEPLOY_INVALID_ARGUMENT;
-    memset(out, 0, sizeof *out);
+    if (!c) return ATTO_DEPLOY_INVALID_ARGUMENT;
     pthread_mutex_lock(&c->mutex);
-    int64_t slot;
-    const AttoReceiptAdmitV1 admit = look_up(c, id, NULL, &slot);
-    AttoDeployStatusV1 st = ATTO_DEPLOY_OK;
-    if (admit == ATTO_RECEIPT_REPLAY) {
-        *out = c->operations.kept[slot].receipt;
-        out->replayed = 1;
-    } else {
-        st = admit == ATTO_RECEIPT_RUN ? ATTO_DEPLOY_OUTCOME_UNKNOWN : refused(admit);
-    }
+    const AttoDeployStatusV1 st = atto_deploy_receipts_status_v1(&c->operations, id, out);
     pthread_mutex_unlock(&c->mutex);
     return st;
 }

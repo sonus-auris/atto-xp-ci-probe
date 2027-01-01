@@ -426,7 +426,7 @@ int oreslang_source_actor_await_ready_checked(
 
 /*
  * Restricted compiler-generated terminal await slice:
- *   stop actor;
+ *   stop! actor;
  *   await actor.get_done();
  *
  * The stop request has already been admitted before this call. The trusted

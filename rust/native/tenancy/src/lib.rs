@@ -4,14 +4,17 @@
 //! Every type here may be used from any thread. A tenant keeps its host running, and an actor keeps its tenant's
 //! handle, so they can be dropped in any order.
 mod ffi;
+mod turn;
 
 use ffi::Raw;
 use std::ffi::CString;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
+use turn::Queue;
+pub use turn::TenantTurn;
 
-const REQUIRED_API_VERSION: u32 = 1;
+const REQUIRED_API_VERSION: u32 = 2;
 
 macro_rules! codes {
     ($(#[$doc:meta])* $name:ident { $($variant:ident = $code:literal),+ $(,)? }) => {
@@ -109,7 +112,11 @@ impl std::error::Error for CallError {}
 
 // Each owner below holds a live pointer from the matching C function until its `drop`, and the `Arc`s keep a parent
 // alive for as long as its children. That is what the C API asks for, and it allows every handle on any thread.
-struct HostOwner(Raw);
+struct HostOwner {
+    raw: Raw,
+    /// Made when the first asynchronous turn starts.
+    queue: OnceLock<Option<Queue>>,
+}
 struct GuestOwner(Raw);
 struct VmOwner {
     raw: Raw,
@@ -130,7 +137,7 @@ unsafe impl Sync for ActorOwner {}
 
 impl Drop for HostOwner {
     fn drop(&mut self) {
-        unsafe { ffi::ores_vm_c_host_free(self.0) }
+        unsafe { ffi::ores_vm_c_host_free(self.raw) } // ends every turn, and only then may the queue close
     }
 }
 impl Drop for GuestOwner {
@@ -163,7 +170,10 @@ impl TenantVmHost {
         if host.is_null() {
             return Err(Error::HostNotStarted);
         }
-        Ok(Self(Arc::new(HostOwner(host))))
+        Ok(Self(Arc::new(HostOwner {
+            raw: host,
+            queue: OnceLock::new(),
+        })))
     }
 
     /// Admits a lowered guest library by its SHA-256. Loading a library already runs its code, so an untrusted one is
@@ -203,7 +213,7 @@ impl TenantVmHost {
         let mut status = 0;
         let raw = unsafe {
             ffi::ores_vm_c_open_guest(
-                self.0.0,
+                self.0.raw,
                 tenant.as_ptr(),
                 guest.0.0,
                 deadline_ms,
@@ -230,7 +240,7 @@ impl TenantVm {
     /// `kind` is the index of the actor kind in the guest library.
     pub fn spawn(&self, kind: u32) -> Result<TenantActor, Error> {
         let mut status = 0;
-        let raw = unsafe { ffi::ores_vm_c_spawn(self.0.host.0, self.0.raw, kind, &mut status) };
+        let raw = unsafe { ffi::ores_vm_c_spawn(self.0.host.raw, self.0.raw, kind, &mut status) };
         if raw.is_null() {
             return Err(Error::Refused(Status::from_code(status)));
         }
@@ -242,17 +252,17 @@ impl TenantVm {
 
     /// Ends the tenant now, also in the middle of a turn. Does not wait.
     pub fn kill(&self) -> Status {
-        Status::from_code(unsafe { ffi::ores_vm_c_kill(self.0.host.0, self.0.raw) })
+        Status::from_code(unsafe { ffi::ores_vm_c_kill(self.0.host.raw, self.0.raw) })
     }
 
     /// Lets the mail that is already queued run, then ends the tenant. Does not wait.
     pub fn begin_shutdown(&self) -> Status {
-        Status::from_code(unsafe { ffi::ores_vm_c_begin_shutdown(self.0.host.0, self.0.raw) })
+        Status::from_code(unsafe { ffi::ores_vm_c_begin_shutdown(self.0.host.raw, self.0.raw) })
     }
 
     /// Blocks until the tenant has ended, its memory is gone, and no thread can be inside it.
     pub fn wait_closed(&self) -> End {
-        End::from_code(unsafe { ffi::ores_vm_c_wait_closed(self.0.host.0, self.0.raw) })
+        End::from_code(unsafe { ffi::ores_vm_c_wait_closed(self.0.host.raw, self.0.raw) })
     }
 }
 impl Drop for TenantVm {
@@ -279,7 +289,7 @@ impl TenantActor {
         let mut length = 0;
         let status = Status::from_code(unsafe {
             ffi::ores_vm_c_call(
-                self.0.vm.host.0,
+                self.0.vm.host.raw,
                 self.0.raw,
                 input.as_ptr(),
                 input_length,
@@ -297,8 +307,33 @@ impl TenantActor {
         }
     }
 
+    /// Starts one turn without holding a thread. The input is copied before this returns. The turn runs whether or not
+    /// the future is polled or kept, and the future always completes, also if the tenant ends.
+    pub fn start(&self, input: &[u8]) -> TenantTurn {
+        let host = &self.0.vm.host;
+        let refused = |status| TenantTurn::refused(CallError { status, needed: 0 });
+        let Ok(input_length) = u32::try_from(input.len()) else {
+            return refused(Status::PayloadTooLarge);
+        };
+        let Some(queue) = host.queue.get_or_init(Queue::new) else {
+            return refused(Status::Busy);
+        };
+        queue.start(|raw, token| {
+            Status::from_code(unsafe {
+                ffi::ores_vm_c_start(
+                    host.raw,
+                    self.0.raw,
+                    input.as_ptr(),
+                    input_length,
+                    raw,
+                    token,
+                )
+            })
+        })
+    }
+
     /// Lets the mail that is already queued run, then ends the actor. Does not wait.
     pub fn stop(&self) -> Status {
-        Status::from_code(unsafe { ffi::ores_vm_c_stop_actor(self.0.vm.host.0, self.0.raw) })
+        Status::from_code(unsafe { ffi::ores_vm_c_stop_actor(self.0.vm.host.raw, self.0.raw) })
     }
 }

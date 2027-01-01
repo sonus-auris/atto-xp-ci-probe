@@ -14,6 +14,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** The shared hostile tenant suite, run from a JVM through this repository's host library. */
@@ -169,6 +171,59 @@ public final class HostileSuite {
         neighbourUnharmed("host checks");
     }
 
+    private static byte[] input(long op, long a) {
+        return ByteBuffer.allocate(24).order(ByteOrder.nativeOrder()).putLong(op).putLong(a).putLong(0).array();
+    }
+
+    /** Turns that do not hold a thread. */
+    private void checkAsync(Path core) throws Exception {
+        final int actorCount = 100, turnCount = 20;
+        try (TenantVm vm = host.open("async", guest, Duration.ofSeconds(30))) {
+            List<TenantActor> actors = new ArrayList<>();
+            for (int i = 0; i < actorCount; ++i) actors.add(vm.spawn(0));
+            CompletableFuture<TenantActor.Turn> spinning = vm.spawn(0).callAsync(input(6, 0));
+            // All of them are under way at once. Each actor adds up its own turns.
+            List<CompletableFuture<TenantActor.Turn>> turns = new ArrayList<>();
+            for (int i = 0; i < actorCount * turnCount; ++i) turns.add(actors.get(i / turnCount).callAsync(input(0, 1)));
+            for (int i = 0; i < turns.size(); ++i) {
+                TenantActor.Turn got = turns.get(i).get(60, TimeUnit.SECONDS);
+                if (got.status() != TenantVmStatus.OK || ByteBuffer.wrap(got.reply()).order(ByteOrder.nativeOrder()).getLong() != i % turnCount + 1)
+                    fail("async turn " + i + " ended with " + got.status());
+            }
+            CompletableFuture<TenantActor.Turn> large = actors.get(0).callAsync(new byte[1 << 20]);
+            if (!large.isDone() || large.join().status() != TenantVmStatus.PAYLOAD_TOO_LARGE) fail("async large payload");
+
+            // What depends on a turn may block, and even wait for another turn.
+            CompletableFuture<TenantVmStatus> nested = spinning.thenApply(ended -> neighbour.callAsync(input(0, 0)).join().status());
+            if (spinning.isDone()) fail("the spinning turn ended by itself");
+            vm.close();
+            TenantVmStatus killed = spinning.get(15, TimeUnit.SECONDS).status();
+            if (killed != TenantVmStatus.TENANT_FAILED) fail("the killed async turn returned " + killed);
+            TenantVmStatus inner = nested.get(15, TimeUnit.SECONDS);
+            if (inner != TenantVmStatus.OK) fail("a turn inside a continuation returned " + inner);
+            if (actors.get(0).callAsync(input(0, 1)).get(15, TimeUnit.SECONDS).status() == TenantVmStatus.OK) fail("an async turn ran in a closed tenant");
+            actors.get(1).close();
+            expect("a closed actor, async", IllegalStateException.class, () -> actors.get(1).callAsync(input(0, 1)));
+            actors.forEach(TenantActor::close);
+        }
+
+        // A turn keeps its tenant from being collected, and its host's queue works after the host is closed.
+        CompletableFuture<TenantActor.Turn> orphan = startAndForget(core);
+        for (int i = 0; i < 20; ++i) {
+            System.gc();
+            Thread.sleep(10);
+        }
+        if (orphan.isDone()) fail("collecting garbage ended a tenant in the middle of a turn");
+        TenantVmStatus last = orphan.get(60, TimeUnit.SECONDS).status();
+        if (last != TenantVmStatus.TENANT_FAILED) fail("the turn past its deadline returned " + last);
+        neighbourUnharmed("async checks");
+    }
+    private CompletableFuture<TenantActor.Turn> startAndForget(Path core) {
+        try (TenantVmHost other = new TenantVmHost(core, 1, 1)) {
+            return other.open("forgotten", guest, Duration.ofSeconds(5)).spawn(0).callAsync(input(6, 0));
+        }
+    }
+
     private static List<Case> readCases(String path) throws Exception {
         List<Case> cases = new ArrayList<>();
         for (String line : Files.readAllLines(Path.of(path))) {
@@ -214,6 +269,7 @@ public final class HostileSuite {
 
         List<Case> cases = readCases(casesPath);
         List<Thread> noise = List.of(new Thread(this::collectGarbage), new Thread(this::takeNullChecks));
+        noise.forEach(t -> t.setDaemon(true)); // or a check that throws would leave the process running
         noise.forEach(Thread::start);
         for (Case c : cases) {
             boolean ok = runCase(c, "attacker");
@@ -242,6 +298,7 @@ public final class HostileSuite {
         refused(TenantVmStatus.BAD_KIND, () -> vm.spawn(1));
         refused(TenantVmStatus.DUPLICATE_TENANT, () -> host.open("neighbour", guest, Duration.ofSeconds(2)));
         checkHost(core, guestFile, digest);
+        checkAsync(core);
 
         stop = true;
         for (Thread t : noise) t.join();
@@ -262,6 +319,7 @@ public final class HostileSuite {
         System.exit(runAll(args));
     }
 
+    /** Does not end the process, for a host that runs the suite in several Graal isolates. */
     static int runAll(String[] args) throws Exception {
         Path core = Path.of(args[0]).toAbsolutePath(), guestFile = Path.of(args[1]);
         try (TenantVmHost host = new TenantVmHost(core, 8, 1000);

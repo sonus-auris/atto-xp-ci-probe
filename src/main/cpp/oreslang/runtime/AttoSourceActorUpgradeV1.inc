@@ -3,30 +3,37 @@
 //
 // All of it runs on the host thread, which otherwise only waits for the
 // program to finish: an upgrade adds no thread and never blocks a carrier.
-bool same_text(const char *left, uint64_t left_bytes, const char *right, uint64_t right_bytes) {
-    return left_bytes == right_bytes && (!left_bytes || std::memcmp(left, right, left_bytes) == 0);
-}
-bool same_messages(const AttoSourceMailContractV1 &a, const AttoSourceMailContractV1 &b) {
-    return same_text(a.messages, a.message_bytes, b.messages, b.message_bytes);
-}
-// The state is kept as it is, and init runs again after a restart with the
-// arguments of the first start, so both must be exactly the same.
-bool same_actor(const AttoSourceMailContractV1 &a, const AttoSourceMailContractV1 &b) {
-    return same_messages(a, b) && same_text(a.init, a.init_bytes, b.init, b.init_bytes) &&
-           same_text(a.state, a.state_bytes, b.state, b.state_bytes);
-}
-bool valid_contract(const AttoSourceMailContractV1 &contract) {
-    if (contract.abi_version != ATTO_SOURCE_MAIL_CONTRACT_V1 || contract.struct_size != sizeof contract)
+// Fields that describe exactly `cells` cells.
+bool valid_fields(const AttoSourceMailFieldV1 *fields, uint64_t count, uint64_t cells) {
+    if (count > cells || (count && !fields))
         return false;
-    for (const auto &[text, bytes] : {std::pair{contract.messages, contract.message_bytes},
-                                      std::pair{contract.init, contract.init_bytes}, std::pair{contract.state, contract.state_bytes}})
-        // '?' stands for a type that the compiler cannot compare.
-        if (!text || bytes > 1024 * 1024 || !valid_text({text, bytes}) || std::memchr(text, '?', bytes))
+    uint64_t total = 0;
+    for (uint64_t i = 0; i < count; ++i) {
+        const auto &field = fields[i];
+        if (!field.text || !field.text_bytes || field.text_bytes > 1024 * 1024 || !valid_text({field.text, field.text_bytes}) ||
+            !field.cells || field.cells > cells - total || field.has_default > 1 || (field.has_default && field.cells != 1) ||
+            field.default_bytes > 1024 * 1024 || (field.default_bytes && !field.default_text) ||
+            !valid_text({field.default_bytes ? field.default_text : "", field.default_bytes}))
             return false;
-    return contract.message_bytes != 0;
+        total += field.cells;
+    }
+    return total == cells;
 }
-size_t mail_position(const MailImage &image, size_t type) {
-    return static_cast<size_t>(std::find(image.types.begin(), image.types.end(), type) - image.types.begin());
+bool valid_schema(const OresSourceMailActorDescriptorV1 &descriptor, const AttoSourceMailSchemaV1 &schema) {
+    if (schema.abi_version != ATTO_SOURCE_MAIL_SCHEMA_V1 || schema.struct_size != sizeof schema ||
+        !valid_fields(schema.fields, schema.field_count, descriptor.state_count) || schema.migration_count > 64 ||
+        (schema.migration_count && !schema.migrations))
+        return false;
+    for (uint64_t i = 0; i < schema.migration_count; ++i) {
+        const auto &block = schema.migrations[i];
+        uint64_t cells = 0;
+        for (uint64_t j = 0; block.fields && j < block.field_count && j < 64; ++j)
+            cells += block.fields[j].cells;
+        if (block.reverse > 1 || cells > 64 || !valid_fields(block.fields, block.field_count, cells) || !block.hook.prepare ||
+            !block.hook.init || !block.hook.resume || !block.hook.retire)
+            return false;
+    }
+    return true;
 }
 std::shared_ptr<MailImage> mail_image(OresSourceRootContextV1 &context, uint64_t id) {
     for (const auto &image : context.mail_images)
@@ -59,10 +66,11 @@ int upgrade_load(OresSourceRootContextV1 &context, const std::string &path, cons
         dlsym(image->library, "oreslang_source_mail_actor_table_v1"));
     image->contracts = static_cast<const AttoSourceMailContractV1 *>(
         dlsym(image->library, "atto_source_mail_contract_table_v1"));
+    image->schemas = static_cast<const AttoSourceMailSchemaV1 *>(dlsym(image->library, "atto_source_mail_schema_table_v1"));
     if (!count || !image->contracts || !mail_admit_table(context, *image, table, *count))
         return refuse(ATTO_UPGRADE_INVALID_ARTIFACT);
     for (size_t i = 0; i < image->types.size(); ++i)
-        if (!valid_contract(image->contracts[i]))
+        if (!valid_contract(image->contracts[i]) || (image->schemas && !valid_schema(*image->descriptors[i], image->schemas[i])))
             return refuse(ATTO_UPGRADE_INVALID_ARTIFACT);
     // An actor name has one mail type in the whole process, because a
     // reference made by one image can reach code of any other.
@@ -94,18 +102,14 @@ uint32_t rollout_bucket(uint64_t salt, uint64_t key) {
 const MailImage &rollout_image(const MailRollout &rollout, int64_t actor) {
     return rollout_bucket(rollout.salt, static_cast<uint64_t>(actor)) < rollout.share ? *rollout.candidate : *rollout.stable;
 }
-// Whether an actor of this type may go from one image to another as it is.
-bool same_code_shape(const MailImage &from, const MailImage &to, size_t type) {
-    const auto a = mail_position(from, type), b = mail_position(to, type);
-    return b < to.types.size() && valid_contract(from.contracts[a]) && same_actor(from.contracts[a], to.contracts[b]) &&
-           from.descriptors[a]->serial == to.descriptors[b]->serial;
-}
 void upgrade_route_locked(OresSourceRootContextV1 &context, LocalActor &actor, const MailImage &image, bool rollback) {
     auto &mail = *actor.mail;
     // A second rollback would return to the code that was just rejected.
     mail.previous = rollback ? 0 : mail.route.image.get()->id;
     mail.route = {MailLease(image), image.find(mail.type)};
     ++mail.generation;
+    mail.faults = 0;
+    mail_plan_route_locked(context, mail);
     mail_kick_locked(context, actor);
 }
 // A new actor starts on the code its type is being rolled out with, unless
@@ -115,7 +119,7 @@ void mail_start_code_locked(OresSourceRootContextV1 &context, int64_t id, MailAc
     if (found == context.mail_rollouts.end())
         return;
     const auto &image = rollout_image(*found->second, id);
-    if (&image != mail.route.image.get() && same_code_shape(*mail.route.image.get(), image, mail.type))
+    if (&image != mail.route.image.get() && same_start(*mail.route.image.get(), image, mail.type))
         mail.code = mail.route = {MailLease(image), image.find(mail.type)};
 }
 int upgrade_publish(OresSourceRootContextV1 &context, int64_t id, uint64_t image_id, uint64_t &generation, bool rollback) {
@@ -134,15 +138,18 @@ int upgrade_publish(OresSourceRootContextV1 &context, int64_t id, uint64_t image
     const auto &current = *mail.route.image.get();
     if (image.get() == &current)
         return ATTO_UPGRADE_INVALID_ARGUMENT;
-    if (!same_code_shape(current, *image, mail.type))
-        return ATTO_UPGRADE_INCOMPATIBLE;
+    if (!mail_plan(mail_source_locked(mail), *image, mail.type))
+        return rollback ? ATTO_UPGRADE_ROLLBACK_UNAVAILABLE : ATTO_UPGRADE_INCOMPATIBLE;
     upgrade_route_locked(context, found->second, *image, rollback);
     generation = mail.generation;
     return ATTO_UPGRADE_OK;
 }
+struct RolloutMoves {
+    size_t to_candidate = 0, to_stable = 0;
+};
 // Moves every actor of the type to where the new shares put it, or none.
 int upgrade_rollout(OresSourceRootContextV1 &context, uint64_t stable, uint64_t candidate, uint64_t share, uint64_t salt,
-                    uint64_t &generation, const std::string &name) {
+                    uint64_t &generation, const std::string &name, RolloutMoves *moves = nullptr) {
     auto next = std::make_shared<MailRollout>();
     next->stable = mail_image(context, stable);
     next->candidate = mail_image(context, candidate);
@@ -151,8 +158,11 @@ int upgrade_rollout(OresSourceRootContextV1 &context, uint64_t stable, uint64_t 
         !next->stable->find(type->second) || !next->candidate->find(type->second))
         return ATTO_UPGRADE_INVALID_ARGUMENT;
     const auto number = type->second;
-    if (!same_code_shape(*next->stable, *next->candidate, number))
+    if (!mail_plan(*next->stable, *next->candidate, number))
         return ATTO_UPGRADE_INCOMPATIBLE;
+    // Part of a type may only run code that it can be taken back from.
+    if (share && share < 10000 && !mail_plan(*next->candidate, *next->stable, number))
+        return ATTO_UPGRADE_ROLLBACK_UNAVAILABLE;
     next->keep_stable = MailLease(*next->stable);
     next->keep_candidate = MailLease(*next->candidate);
     next->share = static_cast<uint32_t>(share);
@@ -162,21 +172,54 @@ int upgrade_rollout(OresSourceRootContextV1 &context, uint64_t stable, uint64_t 
     if (generation != (current == context.mail_rollouts.end() ? 0 : current->second->generation) || generation == UINT64_MAX)
         return ATTO_UPGRADE_STALE_GENERATION;
     std::vector<LocalActor *> moving;
+    std::map<std::pair<const MailImage *, const MailImage *>, bool> possible;
     for (auto &[id, actor] : context.actors) {
         if (!actor.mail || actor.mail->type != number || actor.mail->ended || actor.mail->stopping || actor.mail->dropped)
             continue;
         const auto *from = actor.mail->route.image.get();
-        if (from == &rollout_image(*next, id))
+        const auto &to = rollout_image(*next, id);
+        if (from == &to)
             continue;
-        if (!same_code_shape(*from, *next->stable, number))
-            return ATTO_UPGRADE_INCOMPATIBLE;
+        const auto *source = &mail_source_locked(*actor.mail);
+        const auto [known, unseen] = possible.try_emplace({source, &to}, false);
+        if (unseen)
+            known->second = mail_plan(*source, to, number).has_value();
+        if (!known->second)
+            return &to == next->stable.get() ? ATTO_UPGRADE_ROLLBACK_UNAVAILABLE : ATTO_UPGRADE_INCOMPATIBLE;
         moving.push_back(&actor);
     }
-    for (auto *actor : moving)
-        upgrade_route_locked(context, *actor, rollout_image(*next, actor->id), false);
+    for (auto *actor : moving) {
+        const auto &to = rollout_image(*next, actor->id);
+        if (moves)
+            ++(&to == next->candidate.get() ? moves->to_candidate : moves->to_stable);
+        upgrade_route_locked(context, *actor, to, false);
+    }
     generation = ++(next->generation = generation);
     context.mail_rollouts[number] = std::move(next);
     return ATTO_UPGRADE_OK;
+}
+// Gives up on actors whose suspended receives did not finish in time. Runs on
+// the host thread, and looks at actors only when a deadline has passed.
+void mail_expire_drains(OresSourceRootContextV1 &context) {
+    std::lock_guard<std::mutex> guard(context.mailbox_mutex);
+    const auto now = now_ns();
+    if (now < context.mail_drain_check)
+        return;
+    context.mail_drain_check = UINT64_MAX;
+    for (auto &[id, actor] : context.actors) {
+        (void)id;
+        if (!actor.mail || !actor.mail->moving || actor.mail->ended)
+            continue;
+        auto &mail = *actor.mail;
+        if (!mail.spawned) // a reserved slot has nothing to drain yet
+            mail.drain_deadline = now + context.config.actor_drain_ns;
+        if (!mail.move && now >= mail.drain_deadline) {
+            mail_report(context, actor, "did not finish its receives in time and keeps its old code");
+            mail_refuse_move_locked(context, actor, mail.generation);
+            mail_kick_locked(context, actor);
+        } else
+            context.mail_drain_check = std::min(context.mail_drain_check, mail.drain_deadline);
+    }
 }
 int upgrade_unload(OresSourceRootContextV1 &context, uint64_t id) {
     const auto found = std::find_if(context.mail_images.begin(), context.mail_images.end(),
@@ -191,10 +234,13 @@ int upgrade_unload(OresSourceRootContextV1 &context, uint64_t id) {
     context.mail_images.erase(found);
     return dlclose(library) ? ATTO_UPGRADE_INVALID_ARTIFACT : ATTO_UPGRADE_OK;
 }
+#include "AttoSourceActorCanaryV1.inc"
+#include "AttoSourceActorDeployV1.inc"
 class ActorControl {
     static constexpr size_t most_request = 8192, most_backlog = 4 * 1024 * 1024;
     int fd_ = -1;
     std::string input_, output_;
+    ActorCanaries canaries_;
 
     static const char *status_name(int status) {
         switch (status) {
@@ -222,6 +268,7 @@ class ActorControl {
             output_ += "actor " + std::to_string(id) + " " + mail.name + " image=" + std::to_string(mail.route.image.get()->id) +
                        " generation=" + std::to_string(mail.generation) + " adopted=" + std::to_string(mail.adopted) +
                        " previous=" + std::to_string(mail.previous) + " queued=" + std::to_string(mail.inbox.size()) +
+                       (mail.failed == mail.generation ? " failed=" + std::to_string(mail.failed) : "") +
                        (mail.stopping ? " stopping\n" : "\n");
         }
         answer(ATTO_UPGRADE_OK);
@@ -236,6 +283,27 @@ class ActorControl {
                            " generation=" + std::to_string(rollout.generation) + " " + name + "\n";
             }
         answer(ATTO_UPGRADE_OK);
+    }
+    // Where the live actors of one type are in its current rollout.
+    void progress(OresSourceRootContextV1 &context, const std::string &name) {
+        std::lock_guard<std::mutex> guard(context.mailbox_mutex);
+        const auto type = context.mail_types.find(name);
+        const auto found = type == context.mail_types.end() ? context.mail_rollouts.end() : context.mail_rollouts.find(type->second);
+        if (found == context.mail_rollouts.end())
+            return answer(ATTO_UPGRADE_INVALID_ARGUMENT);
+        const auto &rollout = *found->second;
+        size_t moved = 0, waiting = 0, failed = 0, other = 0;
+        for (const auto &[id, actor] : context.actors) {
+            if (!actor.mail || actor.mail->type != type->second || actor.mail->ended || actor.mail->dropped)
+                continue;
+            const auto &mail = *actor.mail;
+            ++(mail.adopted != mail.generation ? waiting
+               : mail.failed == mail.generation ? failed
+               : mail.route.image.get() == &rollout_image(rollout, id) ? moved : other);
+        }
+        answer(ATTO_UPGRADE_OK, " generation=" + std::to_string(rollout.generation) + " moved=" + std::to_string(moved) +
+                                    " waiting=" + std::to_string(waiting) + " failed=" + std::to_string(failed) +
+                                    " other=" + std::to_string(other));
     }
     void list_images(OresSourceRootContextV1 &context) {
         for (const auto &image : context.mail_images)
@@ -255,20 +323,52 @@ class ActorControl {
         const auto [end, code] = std::from_chars(text.data(), text.data() + text.size(), out);
         return code == std::errc{} && end == text.data() + text.size();
     }
+    // Shares separated by commas, then samples, milliseconds and failures.
+    static bool policy(std::string_view &rest, CanaryPolicy &out) {
+        constexpr uint64_t most_milliseconds = uint64_t{366} * 24 * 3600 * 1000;
+        auto shares = word(rest);
+        while (!shares.empty() && out.steps.size() <= 16) {
+            const auto end = std::min(shares.find(','), shares.size());
+            auto text = shares.substr(0, end);
+            uint64_t share = 0;
+            if (end + 1 == shares.size() || !number(text, share))
+                return false;
+            out.steps.push_back(share);
+            shares.remove_prefix(std::min(end + 1, shares.size()));
+        }
+        uint64_t milliseconds = 0;
+        if (!number(rest, out.samples) || !number(rest, milliseconds) || !number(rest, out.failures) || milliseconds > most_milliseconds)
+            return false;
+        out.step_ns = milliseconds * 1000000;
+        return true;
+    }
     void request(OresSourceRootContextV1 &context, std::string_view rest) {
         const auto name = word(rest);
         int64_t actor = 0;
         uint64_t image = 0, generation = 0, candidate = 0, share = 0, salt = 0;
+        CanaryPolicy steps;
         if (name == "actors" && rest.empty())
             list_actors(context);
         else if (name == "images" && rest.empty())
             list_images(context);
         else if (name == "rollouts" && rest.empty())
             list_rollouts(context);
+        else if (name == "progress" && !rest.empty())
+            progress(context, std::string(rest));
         else if (name == "rollout" && number(rest, image) && number(rest, candidate) && number(rest, share) &&
                  number(rest, salt) && number(rest, generation) && !rest.empty()) {
             const auto status = upgrade_rollout(context, image, candidate, share, salt, generation, std::string(rest));
             answer(status, " generation=" + std::to_string(generation));
+        } else if (name == "canary" && number(rest, image) && number(rest, candidate) && policy(rest, steps) &&
+                   number(rest, salt) && number(rest, generation) && !rest.empty()) {
+            const auto status = canaries_.start(context, image, candidate, std::move(steps), salt, generation, std::string(rest));
+            answer(status, " generation=" + std::to_string(generation));
+        } else if (name == "canary-cancel" && !rest.empty()) {
+            const auto status = canaries_.cancel(context, generation, std::string(rest));
+            answer(status, " generation=" + std::to_string(generation));
+        } else if (name == "canaries" && rest.empty()) {
+            output_ += canaries_.list();
+            answer(ATTO_UPGRADE_OK);
         } else if (name == "load") {
             const std::string sha256(word(rest)), path(rest);
             const bool usable = !path.empty() && path[0] == '/' && path.find('\0') == std::string::npos;
@@ -327,6 +427,7 @@ class ActorControl {
     }
     // One request is answered in full before the next is read.
     void poll(OresSourceRootContextV1 &context) {
+        canaries_.tick(context);
         while (fd_ >= 0 && flush()) {
             if (const auto end = input_.find('\n'); end != std::string::npos) {
                 const auto line = input_.substr(0, end);

@@ -3,6 +3,7 @@ package dev.atto.tenancy;
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -11,16 +12,18 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
 
-/** {@code TenantVmCApi.h}, version 1. */
+/** {@code TenantVmCApi.h}, version 2. */
 final class TenantVmCore {
-    private static final int REQUIRED_API_VERSION = 1;
+    private static final int REQUIRED_API_VERSION = 2;
     private static TenantVmCore current;
 
     private final Path path;
     private final SymbolLookup library;
     private final MethodHandle version, hostNew, guestLoad, openGuest, spawn, call, stopActor, beginShutdown, kill, waitClosed;
     private final MethodHandle hostFree, guestFree, vmFree, actorFree;
+    private final MethodHandle queueNew, queueFree, queueClose, queueTake, start, turnEndFree;
 
     /** One process has one core, because the core owns the process's fault handlers. */
     static synchronized TenantVmCore use(Path path) {
@@ -56,6 +59,12 @@ final class TenantVmCore {
         guestFree = bind("guest_free", FunctionDescriptor.ofVoid(ADDRESS));
         vmFree = bind("vm_free", FunctionDescriptor.ofVoid(ADDRESS));
         actorFree = bind("actor_free", FunctionDescriptor.ofVoid(ADDRESS));
+        queueNew = bind("queue_new", FunctionDescriptor.of(ADDRESS));
+        queueFree = bind("queue_free", FunctionDescriptor.ofVoid(ADDRESS));
+        queueClose = bind("queue_close", FunctionDescriptor.ofVoid(ADDRESS));
+        queueTake = bind("queue_take", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+        start = bind("start", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG));
+        turnEndFree = bind("turn_end_free", FunctionDescriptor.ofVoid(ADDRESS));
     }
 
     private MethodHandle bind(String name, FunctionDescriptor type) {
@@ -79,6 +88,7 @@ final class TenantVmCore {
         private final Handle parent;
         private final MethodHandle free;
         private int references = 1;
+        private TurnQueue turns; // only of a host, and only once it has had an asynchronous turn
 
         /** Takes over the caller's reference to {@code parent}. */
         private Handle(MemorySegment raw, Handle parent, MethodHandle free) {
@@ -94,19 +104,29 @@ final class TenantVmCore {
         }
 
         void release() {
+            TurnQueue queue;
             synchronized (this) {
                 if (--references != 0) return;
+                queue = turns;
             }
             try {
                 free.invokeExact(raw);
             } catch (Throwable thrown) {
                 throw unexpected(thrown);
             }
+            if (queue != null) queue.close(); // after the host, which ends every turn that still runs
             if (parent != null) parent.release();
         }
 
+        private Handle root() {
+            return parent == null ? this : parent.root();
+        }
         private MemorySegment host() {
-            return parent == null ? raw : parent.host();
+            return root().raw;
+        }
+        private synchronized TurnQueue turns(TenantVmCore core) {
+            if (turns == null) turns = new TurnQueue(core);
+            return turns;
         }
     }
 
@@ -176,6 +196,56 @@ final class TenantVmCore {
             throw unexpected(thrown);
         } finally {
             actor.release();
+        }
+    }
+
+    CompletableFuture<TenantActor.Turn> callAsync(TenantActor actor, Handle handle, byte[] input) {
+        handle.acquire();
+        try {
+            return handle.root().turns(this).start(actor, handle, input);
+        } finally {
+            handle.release();
+        }
+    }
+
+    // For TurnQueue.
+    MemorySegment queueNew() {
+        try {
+            MemorySegment queue = (MemorySegment) queueNew.invokeExact();
+            if (queue.address() == 0) throw new OutOfMemoryError("no queue for asynchronous turns");
+            return queue;
+        } catch (Throwable thrown) {
+            throw unexpected(thrown);
+        }
+    }
+
+    TenantVmStatus start(Handle actor, byte[] input, MemorySegment queue, long token) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment from = arena.allocate(Math.max(1, input.length));
+            MemorySegment.copy(input, 0, from, JAVA_BYTE, 0, input.length);
+            return TenantVmStatus.of((int) start.invokeExact(actor.host(), actor.raw, from, input.length, queue, token));
+        } catch (Throwable thrown) {
+            throw unexpected(thrown);
+        }
+    }
+
+    int queueTake(MemorySegment queue, MemorySegment ends, int capacity) {
+        try {
+            return (int) queueTake.invokeExact(queue, ends, capacity);
+        } catch (Throwable thrown) {
+            throw unexpected(thrown);
+        }
+    }
+
+    void queueClose(MemorySegment queue) { run(queueClose, queue); }
+    void queueFree(MemorySegment queue) { run(queueFree, queue); }
+    void turnEndFree(MemorySegment end) { run(turnEndFree, end); }
+
+    private static void run(MethodHandle function, MemorySegment argument) {
+        try {
+            function.invokeExact(argument);
+        } catch (Throwable thrown) {
+            throw unexpected(thrown);
         }
     }
 

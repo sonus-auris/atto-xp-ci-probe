@@ -140,8 +140,7 @@ bool valid_module(const OresVmGuestModule* m) {
 
 struct Mail {
     std::vector<std::uint8_t> bytes;
-    bool has_promise = false;
-    std::promise<TurnResult> promise;
+    std::unique_ptr<TurnListener> listener; // null for mail from a guest
 };
 
 struct Actor {
@@ -169,7 +168,7 @@ struct Actor {
     std::atomic<bool> failed{false};
     bool ending = false; // the failure spent the restart budget
     FailReason failure = FailReason::None;
-    std::vector<std::promise<TurnResult>> failed_turns; // told once the actor has been reset or ended
+    std::vector<std::unique_ptr<TurnListener>> failed_turns; // told once the actor has been reset or ended
     bool live = false;
     bool queued = false;
     bool stopping = false;
@@ -576,9 +575,8 @@ struct TenantVmHost::Core {
             if (trapped && alive && (collateral || confined_to_actor(*actor, reason, checked))) {
                 escalate = false;
                 if (!actor->failed.load(std::memory_order_relaxed)) fail_actor_locked(vm, *actor, slot, reason);
-                if (mail.has_promise) actor->failed_turns.push_back(std::move(mail.promise));
+                if (mail.listener) actor->failed_turns.push_back(std::move(mail.listener));
                 else ++vm->mail_lost;
-                mail.has_promise = false;
             }
             if (!escalate) finish_turn_locked(vm, *actor, slot, lane, over_budget, settled);
         }
@@ -590,20 +588,20 @@ struct TenantVmHost::Core {
         }
         settled.report();
         // After the bookkeeping, so that a caller acting on this result sees the actor idle.
-        if (mail.has_promise) mail.promise.set_value(std::move(result));
+        if (mail.listener) mail.listener->done(std::move(result));
         if (over_budget) fail(vm, FailReason::CpuBudget, 0);
         maybe_retire(vm);
     }
 
     // What the last turn out of a failed actor has to tell, after the lock is released.
     struct Settled {
-        std::vector<std::promise<TurnResult>> turns;
+        std::vector<std::unique_ptr<TurnListener>> turns;
         std::deque<Mail> abandoned;
         TurnResult result;
         void report() {
-            for (auto& turn : turns) turn.set_value(result);
+            for (auto& turn : turns) turn->done(result);
             for (auto& mail : abandoned)
-                if (mail.has_promise) mail.promise.set_value(result);
+                if (mail.listener) mail.listener->done(result);
         }
     };
 
@@ -1241,10 +1239,10 @@ struct TenantVmHost::Core {
             vm->inflight = 0;
         }
         for (auto& mail : doomed) {
-            if (!mail.has_promise) continue;
+            if (!mail.listener) continue;
             TurnResult r;
             r.status = Status::TenantFailed;
-            mail.promise.set_value(std::move(r));
+            mail.listener->done(std::move(r));
         }
         interrupt_carriers(vm->generation);
         maybe_retire(vm);
@@ -1369,13 +1367,10 @@ struct TenantVmHost::Core {
 };
 
 namespace {
-std::future<TurnResult> ready_result(Status status) {
+struct PromiseListener final : TurnListener {
     std::promise<TurnResult> promise;
-    TurnResult result;
-    result.status = status;
-    promise.set_value(std::move(result));
-    return promise.get_future();
-}
+    void done(TurnResult result) noexcept override { promise.set_value(std::move(result)); }
+};
 } // namespace
 
 const OresVmHostApi TenantVmHost::Core::api = {
@@ -1512,26 +1507,37 @@ VmSpawnResult TenantVmHost::spawn_actor(const VmHandle& handle, std::uint32_t ki
 }
 
 std::future<TurnResult> TenantVmHost::call(const VmActor& ref, std::vector<std::uint8_t> payload) {
+    auto promise = std::make_unique<PromiseListener>();
+    auto future = promise->promise.get_future();
+    std::unique_ptr<TurnListener> listener = std::move(promise);
+    TurnResult refused;
+    refused.status = start(ref, std::move(payload), listener);
+    if (refused.status != Status::Ok) listener->done(std::move(refused));
+    return future;
+}
+
+Status TenantVmHost::start(const VmActor& ref, std::vector<std::uint8_t> payload, std::unique_ptr<TurnListener>& listener) {
     Status status = Status::Ok;
     auto vm = core_->resolve(ref.root_, ref.vm_, ref.generation_, status);
-    if (!vm) return ready_result(status);
+    if (!vm) return status;
     std::lock_guard<std::mutex> lock(vm->mutex);
-    if (vm->current_phase() != Phase::Running) return ready_result(Status::NotRunning);
+    if (vm->current_phase() != Phase::Running) return Status::NotRunning;
     Actor* actor = core_->resolve_actor_locked(*vm, ref.ref_);
-    if (!actor) return ready_result(core_->was_terminated_locked(*vm, ref.ref_) ? Status::ActorTerminated : Status::UnknownActor);
-    if (actor->stopping) return ready_result(Status::ActorStopping);
-    if (payload.size() > Core::mail_capacity(*actor->kind, vm->spec.limits)) return ready_result(Status::PayloadTooLarge);
-    if (actor->mailbox.size() >= vm->spec.limits.mailbox_capacity) return ready_result(Status::MailboxFull);
-    if (vm->inflight >= vm->spec.limits.max_inflight) return ready_result(Status::Busy);
-    if (!core_->charge_mail_locked(*vm, payload.size())) return ready_result(Status::Busy);
-    Mail mail;
-    mail.bytes = std::move(payload);
-    mail.has_promise = true;
-    auto future = mail.promise.get_future();
-    actor->mailbox.push_back(std::move(mail));
+    if (!actor) return core_->was_terminated_locked(*vm, ref.ref_) ? Status::ActorTerminated : Status::UnknownActor;
+    if (actor->stopping) return Status::ActorStopping;
+    if (payload.size() > Core::mail_capacity(*actor->kind, vm->spec.limits)) return Status::PayloadTooLarge;
+    if (actor->mailbox.size() >= vm->spec.limits.mailbox_capacity) return Status::MailboxFull;
+    if (vm->inflight >= vm->spec.limits.max_inflight) return Status::Busy;
+    actor->mailbox.emplace_back(); // before anything is charged, because it can throw
+    if (!core_->charge_mail_locked(*vm, payload.size())) {
+        actor->mailbox.pop_back();
+        return Status::Busy;
+    }
+    actor->mailbox.back().bytes = std::move(payload);
+    actor->mailbox.back().listener = std::move(listener);
     ++vm->inflight;
     core_->make_ready_locked(vm, static_cast<std::uint32_t>(ref.ref_));
-    return future;
+    return Status::Ok;
 }
 
 Status TenantVmHost::bind_actor_fs_lifecycle(const VmActor& ref,

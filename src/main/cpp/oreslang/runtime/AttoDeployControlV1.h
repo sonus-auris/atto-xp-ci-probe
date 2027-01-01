@@ -5,13 +5,13 @@
  * Lets a separate controller process drive the cohorts of a running Atto
  * process over a Unix socket: inspect, stage, traffic, promote, abort, and
  * look up the receipt of an operation whose reply was lost. Every mutation goes
- * through atto_actor_cohort_operation_*_v1; this file adds no routing rules.
+ * through an operation with a receipt; this file adds no routing rules.
  * Wire format: docs/ATTO_DEPLOY_CONTROL_V1.md.
  *
  * The host drives it by calling poll; it owns no thread. All calls on one
  * endpoint must come from one thread at a time. That thread must not be an
  * actor carrier: staging reads and loads a file, and a slow client can hold a
- * poll for up to ATTO_DEPLOY_CONTROL_IO_MS.
+ * reply for up to ATTO_DEPLOY_CONTROL_IO_MS.
  *
  * Authority: the socket's directory must belong to this user with no group or
  * other access, and the connecting process must run as the same user. Anyone
@@ -39,6 +39,30 @@ AttoDeployStatusV1 atto_deploy_control_open_v1(const char* socket_path, AttoDepl
  * candidate yet, and must outlive the last poll. BUSY: the name is taken. */
 AttoDeployStatusV1 atto_deploy_control_add_cohort_v1(
     AttoDeployControlV1* control, const char* name, const char* actor_type, AttoActorCohortV1* cohort);
+
+/* Actors of another runtime. An entry means what the cohort function of the same
+ * name means, and a runtime that cannot do something returns its error there.
+ * An image pointer is the target's own handle: the endpoint only passes it on
+ * and compares it. Entries are called on the thread that calls the endpoint. */
+typedef struct AttoDeployTargetV1 {
+    /* Like atto_actor_image_load_verified_v1; also gives the image's process-wide ID. */
+    AttoDeployStatusV1 (*load)(void* target, const char* path, const uint8_t sha256[32],
+                               const char* actor_type, AttoActorImageV1** image, uint64_t* id);
+    AttoDeployStatusV1 (*retire)(void* target, AttoActorImageV1* image);
+    uint64_t (*epoch)(void* target);
+    AttoDeployStatusV1 (*health)(void* target, AttoDeployHealthReportV1* out);
+    AttoDeployStatusV1 (*canary_tick)(void* target, uint64_t now, AttoCanaryReportV1* out);
+    AttoDeployStatusV1 (*issue)(void* target, AttoDeployOperationIdV1* out);
+    AttoDeployStatusV1 (*submit)(void* target, AttoDeployOperationIdV1 operation,
+                                 const AttoDeployRequestV1* request, AttoDeployOperationReceiptV1* out);
+    AttoDeployStatusV1 (*status)(void* target, AttoDeployOperationIdV1 operation, AttoDeployOperationReceiptV1* out);
+} AttoDeployTargetV1;
+
+/* Like add_cohort_v1. An actor type may also contain dots here. The target must
+ * outlive the endpoint. */
+AttoDeployStatusV1 atto_deploy_control_add_target_v1(
+    AttoDeployControlV1* control, const char* name, const char* actor_type,
+    const AttoDeployTargetV1* operations, void* target);
 
 /* What "healthy" means for this cohort during an automatic canary, beyond
  * messages that fail: see AttoCanaryPolicyV1.healthy. It must be quick and must
@@ -79,13 +103,19 @@ AttoDeployStatusV1 atto_deploy_control_use_store_v1(
 AttoDeployStatusV1 atto_deploy_control_restore_v1(
     AttoDeployControlV1* control, const char* name, const char* actor_type, AttoActorImageV1** out);
 
+/* The same for a target that is not added yet. */
+AttoDeployStatusV1 atto_deploy_control_restore_target_v1(
+    AttoDeployControlV1* control, const char* name, const char* actor_type,
+    const AttoDeployTargetV1* operations, void* target, AttoActorImageV1** out);
+
 /* The process is healthy: restored images may be started again next time. */
 AttoDeployStatusV1 atto_deploy_control_started_v1(AttoDeployControlV1* control);
 
 /* Wait up to timeout_ms for one connection and answer its one request, then
  * unload images that nothing uses any more. Automatic canaries started through
  * the socket advance only during this call, so keep calling it. 1: a connection was handled.
- * 0: none came. -1: the socket failed. */
+ * 0: none came, or its request is not complete yet; the next call goes on with
+ * it. -1: the socket failed. */
 int atto_deploy_control_poll_v1(AttoDeployControlV1* control, int timeout_ms);
 
 /* Images loaded through this endpoint that are still in memory. */

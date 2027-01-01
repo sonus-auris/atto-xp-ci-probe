@@ -20,7 +20,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define ORES_VM_C_API_VERSION 1u
+#define ORES_VM_C_API_VERSION 2u
 /* Call this first and refuse to run if it is lower than the version you were written for. */
 ORES_VM_C_API uint32_t ores_vm_c_api_version(void);
 
@@ -101,6 +101,37 @@ ORES_VM_C_API int32_t ores_vm_c_kill(OresVmCHost*, OresVmCVm*);
 ORES_VM_C_API int32_t ores_vm_c_wait_closed(OresVmCHost*, OresVmCVm*);
 ORES_VM_C_API const char* ores_vm_c_status_name(int32_t status);
 ORES_VM_C_API const char* ores_vm_c_reason_name(int32_t reason);
+
+/* ---- Added in version 2: turns that do not hold a thread ----
+ *
+ * Start turns from any thread, and let one thread of your own take the ends out of a queue. There is no
+ * callback, because it would run on a carrier. A language runtime would then manage that thread, and
+ * could stop it or inspect it in the middle of a guest. */
+typedef struct OresVmCQueue OresVmCQueue;
+typedef struct OresVmCTurnEnd {
+    uint64_t token;        /* the one given to ores_vm_c_start */
+    const uint8_t* reply;  /* NULL if it is empty. Valid until ores_vm_c_turn_end_free. */
+    uint32_t reply_length;
+    int32_t status;
+    void* owner;           /* of the reply */
+} OresVmCTurnEnd;
+
+ORES_VM_C_API OresVmCQueue* ores_vm_c_queue_new(void);
+/* Ends that nobody took are dropped, and so are those of turns that still run. No thread may be inside
+ * ores_vm_c_queue_take. */
+ORES_VM_C_API void ores_vm_c_queue_free(OresVmCQueue*);
+/* Never blocks. If the status is ORES_VM_C_OK, the queue gets exactly one end with this token, perhaps
+ * before this returns. With any other status it gets none. */
+ORES_VM_C_API int32_t ores_vm_c_start(OresVmCHost*, OresVmCActor*, const uint8_t* input, uint32_t input_length,
+                                      OresVmCQueue*, uint64_t token);
+/* Blocks until there is an end, then takes up to `capacity` of them. Returns how many. Returns 0 only if
+ * the queue is closed and every end has been taken. Go by the token, not by the order: the ends of two
+ * turns can arrive the other way round, even if they are turns of one actor. */
+ORES_VM_C_API uint32_t ores_vm_c_queue_take(OresVmCQueue*, OresVmCTurnEnd* ends, uint32_t capacity);
+/* Once for each end that was taken. */
+ORES_VM_C_API void ores_vm_c_turn_end_free(const OresVmCTurnEnd*);
+/* Refuses new turns with ORES_VM_C_HOST_CLOSED. Those that run still get their end. */
+ORES_VM_C_API void ores_vm_c_queue_close(OresVmCQueue*);
 #ifdef __cplusplus
 }
 #endif

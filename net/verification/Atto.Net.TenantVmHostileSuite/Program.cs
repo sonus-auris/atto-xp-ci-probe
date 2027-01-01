@@ -138,6 +138,51 @@ internal sealed class Suite
         }
         NeighbourUnharmed("host checks");
     }
+
+    // Turns that do not hold a thread.
+    private async Task CheckAsync(string corePath)
+    {
+        const int Actors = 100, Turns = 20;
+        static byte[] Input(long op, long a, long b = 0) => MemoryMarshal.AsBytes<long>([op, a, b]).ToArray();
+        using (TenantVM vm = _host.Open("async", _guest, TimeSpan.FromSeconds(30)))
+        {
+            TenantActor[] actors = Enumerable.Range(0, Actors).Select(_ => vm.Spawn(0)).ToArray();
+            TenantActor spinner = vm.Spawn(0);
+            Task<TenantTurn> spinning = spinner.CallAsync(Input(6, 0));
+            // All of them are under way at once. Each actor adds up its own turns.
+            Task<TenantTurn>[] turns = actors.SelectMany(actor => Enumerable.Range(0, Turns).Select(_ => actor.CallAsync(Input(0, 1)))).ToArray();
+            TenantTurn[] ended = await Task.WhenAll(turns);
+            for (int i = 0; i < ended.Length; ++i)
+                if (ended[i].Status != TenantVMStatus.Ok || MemoryMarshal.Read<long>(ended[i].Reply) != i % Turns + 1)
+                    Fail($"async turn {i} ended with {ended[i].Status}");
+            TenantTurn large = await actors[0].CallAsync(new byte[1 << 20]);
+            if (large is not { Status: TenantVMStatus.PayloadTooLarge, Reply.Length: 0 }) Fail($"async large payload: {large.Status}");
+            if (spinning.IsCompleted) Fail("the spinning turn ended by itself");
+            vm.Dispose();
+            TenantTurn killed = await spinning.WaitAsync(TimeSpan.FromSeconds(15));
+            if (killed.Status != TenantVMStatus.TenantFailed) Fail($"the killed async turn returned {killed.Status}");
+            if ((await actors[0].CallAsync(Input(0, 1))).Status == TenantVMStatus.Ok) Fail("an async turn ran in a disposed tenant");
+            actors[1].Dispose();
+            Throws<ObjectDisposedException>("a disposed actor, async", () => actors[1].CallAsync(Input(0, 1)));
+        }
+
+        // A turn keeps its tenant from being collected, and its host's queue works after the host is disposed.
+        Task<TenantTurn> orphan = StartAndForget(corePath, Input(6, 0));
+        for (int i = 0; i < 20; ++i) { GC.Collect(); GC.WaitForPendingFinalizers(); Thread.Sleep(10); }
+        if (orphan.IsCompleted) Fail("collecting garbage ended a tenant in the middle of a turn");
+        TenantTurn last = await orphan.WaitAsync(TimeSpan.FromSeconds(60));
+        if (last.Status != TenantVMStatus.TenantFailed) Fail($"the turn past its deadline returned {last.Status}");
+        NeighbourUnharmed("async checks");
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private Task<TenantTurn> StartAndForget(string corePath, byte[] input)
+    {
+        var host = new TenantVMHost(corePath, 1, 1);
+        TenantActor actor = host.Open("forgotten", _guest, TimeSpan.FromSeconds(5)).Spawn(0);
+        Task<TenantTurn> turn = actor.CallAsync(input);
+        host.Dispose();
+        return turn;
+    }
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void AbandonTenant() => _host.Open("abandoned", _guest, TimeSpan.FromSeconds(60)).Spawn(0);
 
@@ -209,6 +254,7 @@ internal sealed class Suite
         Refused(TenantVMStatus.BadKind, () => vm.Spawn(1));
         Refused(TenantVMStatus.DuplicateTenant, () => _host.Open("neighbour", _guest, TimeSpan.FromSeconds(2)));
         CheckHost(corePath, guestPath, digest);
+        CheckAsync(corePath).GetAwaiter().GetResult();
 
         _stop = true;
         foreach (Thread t in noise) t.Join();

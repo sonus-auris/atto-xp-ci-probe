@@ -62,7 +62,10 @@ public final class TenantVmHost implements AutoCloseable {
         return new TenantVm(core, vm);
     }
 
-    /** Accepts no more tenants. Open ones go on, and the core stops once they and their actors are closed. */
+    /**
+     * Accepts no more tenants. Open ones go on, and the core stops once they and their actors are closed. A Graal isolate
+     * must close all of them before it is torn down: after the first asynchronous turn a thread waits inside the core.
+     */
     @Override
     public void close() {
         closed.set(true);
