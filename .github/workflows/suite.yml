@@ -1,0 +1,29 @@
+name: "core-net-limit"
+on: { push: { branches: ["mirror/core-net-limit"] } }
+permissions: { contents: read }
+jobs:
+  limit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.net, ref: "8f7e39b273c0ef8392ff9334e1ecfd381b009759", path: main, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.net, ref: "1a88ba17ada9346c1bf1a7b9024df7c1e10ec87f", path: change, persist-credentials: false }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: for s in main change; do (cd $s && dotnet build compiler/Ores.Net.Compiler -c Release -o "$RUNNER_TEMP/$s-c" -v q && dotnet build runtime/Ores.Net.Runtime.Http -c Release -o "$RUNNER_TEMP/$s-r" -v q); done
+      - name: generated code
+        run: |
+          n=0; d=0; r=0
+          for f in main/fixtures/*/pass/*.atto main/ci/nominal-programs/*.atto; do
+            for s in main change; do dotnet "$RUNNER_TEMP/$s-c/oresnet.dll" emit-owned-nominal-modules-csharp "$PWD/$f" --root "$PWD/$(dirname $f)" --out $s.cs > /dev/null 2>$s.err || echo REFUSED > $s.cs; done
+            n=$((n+1)); grep -q '^REFUSED' main.cs && r=$((r+1))
+            cmp -s main.cs change.cs || { d=$((d+1)); echo "DIFFERS $f: $(diff main.cs change.cs | grep -c '^[<>]') lines"; }
+          done; echo "RESULT compared $n programs, $r refused by main, $d differ"
+          for s in main change; do dotnet "$RUNNER_TEMP/$s-c/oresnet.dll" emit-owned-nominal-modules-csharp "$PWD/main/fixtures/actor-tasks-v1/pass/limit.atto" --root "$PWD/main/fixtures/actor-tasks-v1/pass" --out $s.cs > /dev/null; done; sha256sum main.cs change.cs | sed 's/^/RESULT /'; diff main.cs change.cs | head -40 || true
+      - name: under load
+        if: always()
+        run: |
+          for i in $(seq 1 12); do (while :; do :; done) & done
+          for s in main change; do bad=0; for i in $(seq 1 20); do (cd $s && bash ci/test-shared-programs.sh "$RUNNER_TEMP/$s-c" "$RUNNER_TEMP/$s-r" actor-tasks-v1/limit) > log 2>&1 || { bad=$((bad+1)); grep FAIL log; }; done; echo "RESULT under load $s: $bad of 20 failed"; done
