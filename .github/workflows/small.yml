@@ -1,12 +1,12 @@
 name: claude-try-small
-on: { push: { branches: ["mirror/claude-try-small"] } }
+on: { push: { branches: ["mirror/claude-try-rerun"] } }
 permissions: { contents: read }
-concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+concurrency: { group: "small-${{ github.ref }}", cancel-in-progress: true }
 env: { CARGO_TERM_COLOR: never }
 jobs:
   small:
     name: "${{ matrix.n }}"
-    strategy: { fail-fast: false, matrix: { include: [{ n: pr2542, sha: e33b71518e3e32c3849df42270da46dca9dca6de }, { n: main, sha: f169ce770d809fde0215fe8c83684ef283a2b830 }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ n: pr2549, sha: f33abbee7a899946372b679ac9a9e7ff443e48a0 }] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
