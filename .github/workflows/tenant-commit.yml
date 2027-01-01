@@ -16,9 +16,9 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 28458d11e97f8aba48c23ea0630ccd534856297d, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 80f82c8a681955d05b41523c7c4e136d4c06363a, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.rs, ref: 933d700fa6295432cb5b9988a84367b61a90d0de, path: rs, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.rs, ref: ed4bef09a93afc53c9d8f2aa8684e5767a04fe40, path: rs, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev && sudo sysctl -w vm.mmap_rnd_bits=28
       - name: Typed compiler
         run: cargo build --locked -q --release --manifest-path rs/nominal/wasm/Cargo.toml && find rs/nominal/wasm/target/release -maxdepth 1 -type f
@@ -53,3 +53,14 @@ jobs:
           C=llvm/tests/tenant-vm/atto-suite/typed-cases.tsv; p=0
           for i in $(seq 20); do timeout 60 build/tenant_vm_typed_suite build/lowered $C > run.log 2>&1 && p=$((p+1)) || tail -5 run.log; done; tail -1 run.log; echo "typed passed $p of 20"; [ $p = 20 ]
           sed 's/ActorRestarted/GuestError/' $C > wrong.tsv; ! cmp -s $C wrong.tsv; if build/tenant_vm_typed_suite build/lowered wrong.tsv > run.log 2>&1; then echo "accepted a wrong table"; exit 1; else grep -m1 FAIL run.log; fi
+      - name: What the hosted workflow runs
+        if: matrix.build == 'plain' && !cancelled()
+        run: |
+          mkdir -p llvm/build && ln -s $PWD/rs llvm/build/rs && cd llvm
+          cargo build --locked --release --manifest-path build/rs/nominal/wasm/Cargo.toml
+          cmake -S tests/tenant-vm -B build/core -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DTENANT_VM_TYPED_COMPILER="$PWD/build/rs/nominal/wasm/target/release/atto-nominal-wasm"
+          cmake --build build/core -j 4 --target tenant_vm_test tenant_vm_signal_chaining_test tenant_vm_async_calls_test tenant_vm_hostile_suite tenant_vm_host_speculation_test \
+            tenant_vm_host_speculation_mispredicted_test tenant_vm_host_speculation_unclamped_test tenant_vm_types_test tenant_vm_typed_suite tenant_vm_limits_test
+          ctest --test-dir build/core --no-tests=error -V \
+            -R '^tenant_vm_(test|signal_chaining_test|async_calls_test|hostile_suite|host_speculation(_mispredicted|_unclamped)?_test|types_test|typed_suite|limits_test)$'
