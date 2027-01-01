@@ -1,0 +1,56 @@
+name: claude-conf-rebind
+on: { push: { branches: ["mirror/claude-conf-rebind"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+env: { CARGO_TERM_COLOR: never }
+jobs:
+  compiler:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { b: net, sha: 3ffc1cd9d8f9c0c28508394cee1c49bb427db81c }
+          - { b: llvm, sha: 0504c5fcf2bf29734b5906c7f5fc0437b4395703 }
+          - { b: cranelift, sha: d5fd8ad44a21da6a600e8a909369c95da38eb23a }
+          - { b: rs, sha: c8756260 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-platform-conformance, ref: 2f0bb44f757eef945130adbd4dbb913f3697a0fa, path: conf, fetch-depth: 2, persist-credentials: false }
+      - run: |
+          git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.${{ matrix.b }}.git
+          git fetch -q --depth 200 origin main && git checkout -q ${{ matrix.sha }} && git log -1 --oneline
+      - if: matrix.b == 'net'
+        uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - if: matrix.b == 'net'
+        run: |
+          cd src && p=$(grep -rlE '<AssemblyName>oresnet<' --include=*.csproj . | head -1); echo "project $p"
+          dotnet build "$p" -c Release -v q -o "$RUNNER_TEMP/net" 2>&1 | tail -3
+      - if: matrix.b != 'net'
+        run: |
+          cd src; case ${{ matrix.b }} in rs) n=attoc;; *) n=attoc-${{ matrix.b }};; esac
+          cargo build -q --locked --bin $n 2>&1 | grep -E '^error' ; ls -l target/debug/$n
+      - run: |
+          case ${{ matrix.b }} in net) c="dotnet $RUNNER_TEMP/net/oresnet.dll";; rs) c=$PWD/src/target/debug/attoc;; *) c=$PWD/src/target/debug/attoc-${{ matrix.b }};; esac
+          bash probe.sh ${{ matrix.b }} $c
+          if [ ${{ matrix.b }} != rs ]; then python3 -B conf/fixtures/hosted-affine-tcp-v1/negatives.py --backend ${{ matrix.b }} $c 2>&1 | tail -8 | tee out/negatives.txt; fi
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "out-${{ matrix.b }}", path: out }
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-platform-conformance, ref: 2f0bb44f757eef945130adbd4dbb913f3697a0fa, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node --test tests/borrow_guest_exit_v1.test.mjs tests/std-metrics-json-zorde-core-borrow.test.mjs tests/execution-context-unwind-v1.test.mjs tests/exception-unwind-ownership-guest-v1.test.mjs
+      - run: python3 tools/demo-parity/test_harness.py
+      - run: python3 tests/implicit_argument_borrow_validator_smoke.py
+      - run: |
+          rustup toolchain install 1.85.1 --profile minimal
+          for f in tests/borrow_checker_matrix_v1 bin/run_borrow_checker_matrix; do rustc +1.85.1 --edition=2021 --test $f.rs -o t && ./t; done
