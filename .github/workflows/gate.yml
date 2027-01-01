@@ -1,0 +1,25 @@
+name: groups
+on: push
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, net, groups 1, groups 2, groups 3, groups 4]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: ea54bf827a7becf1bfa7bb5bcfb89f1ea0af3caf, path: log, persist-credentials: false}
+      - env:
+          PART: ${{ matrix.part }}
+        run: |
+          cd log; set -- $PART
+          case $1 in
+          core) cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked --no-fail-fast;;
+          net) cd net; cargo fmt --check; cargo clippy --locked --all-targets -- -D warnings; cargo test --locked --no-fail-fast --lib --test failures --test transfers --test chaos --test restore;;
+          groups) cd net; cargo test --locked --test groups --no-run; bad=0
+            for more in 0 10 20; do export ATTO_CHAOS_SECONDS=60 ATTO_CHAOS_SEED=$(($2 + more)); cargo test --locked --test groups -- --nocapture > out 2>&1 || { bad=1; cat out; }; echo "SEED $ATTO_CHAOS_SEED $(grep -h 'transfers, ' out || echo FAILED)"; done; exit $bad;;
+          esac
