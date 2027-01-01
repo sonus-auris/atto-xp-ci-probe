@@ -1,7 +1,7 @@
 name: TenantVM shared core
 on:
   push:
-    branches: ['ci/tenant-predictor-flush']
+    branches: ['ci/tenant-turn-stack']
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 503105651880ec5e6d1fb17069c66fae7380daa5
+          ref: d7dfbe8eb4154785b010b7b6676913cadffdee25
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 503105651880ec5e6d1fb17069c66fae7380daa5
+          ref: d7dfbe8eb4154785b010b7b6676913cadffdee25
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
       - name: Run the tenant VM and its hostile guests under ThreadSanitizer
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 503105651880ec5e6d1fb17069c66fae7380daa5
+          ref: d7dfbe8eb4154785b010b7b6676913cadffdee25
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang cmake libssl-dev "linux-headers-$(uname -r)"
       - name: Load the module and run the host with it
@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 503105651880ec5e6d1fb17069c66fae7380daa5
+          ref: d7dfbe8eb4154785b010b7b6676913cadffdee25
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake
       - name: Compile the programs with both compilers and run them in libtenantvm
