@@ -1,0 +1,52 @@
+name: Actors with typed messages in a tenant VM
+on:
+  push:
+    branches: ['ci/tenant-typed']
+permissions:
+  contents: read
+jobs:
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        build: [plain, asan, tsan]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 9563c02d7f2e85d410b52a1f73df90612afb0eef, path: llvm, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.rs, ref: 1787b899172c61552d44c8daa3b0a355066f59cb, path: rs, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev && sudo sysctl -w vm.mmap_rnd_bits=28
+      - name: Typed compiler
+        run: cargo build --locked -q --release --manifest-path rs/nominal/wasm/Cargo.toml && find rs/nominal/wasm/target/release -maxdepth 1 -type f
+      - name: Its own tests
+        if: matrix.build == 'plain'
+        run: cd rs/nominal/wasm && cargo fmt --check && cargo clippy --locked --all-targets -q -- -D warnings && cargo test --locked 2>&1 | grep -E '^(ok|test|FAIL|error)'
+      - name: Older compiler
+        if: matrix.build == 'plain'
+        run: |
+          cmake -S llvm -B cc -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > cc.log 2>&1 || { tail -30 cc.log; exit 1; }
+          cmake --build cc --target oreslang-llvmc > cc.log 2>&1 || { grep -E 'error' cc.log | head -20; exit 1; }
+      - name: Build
+        run: |
+          case ${{ matrix.build }} in
+            plain) o="-DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19"; t="";;
+            asan) o=-DTENANT_VM_SANITIZE=ON; t="--target tenant_vm_lowered_test";;
+            tsan) o=-DTENANT_VM_TSAN=ON; t="--target tenant_vm_lowered_test";;
+          esac
+          wat2wasm --version
+          cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm $o
+          cmake --build build -j 4 $t > build.log 2>&1 || { grep -vE '^\[|^{' build.log | tail -40; exit 1; }
+      - name: Tests
+        run: |
+          if [ ${{ matrix.build }} = plain ]; then ctest --test-dir build --no-tests=error --output-on-failure -j 2; else
+            export ASAN_OPTIONS=detect_leaks=0; build/tenant_vm_lowered_test build/lowered; fi
+      - name: Typed suite, 20 runs
+        if: matrix.build == 'plain' && !cancelled()
+        run: |
+          C=llvm/tests/tenant-vm/atto-suite/typed-cases.tsv; p=0
+          for i in $(seq 20); do timeout 60 build/tenant_vm_typed_suite build/lowered $C > run.log 2>&1 && p=$((p+1)) || tail -5 run.log; done; tail -1 run.log; echo "typed passed $p of 20"; [ $p = 20 ]
+          sed 's/ActorRestarted/GuestError/' $C > wrong.tsv; ! cmp -s $C wrong.tsv; if build/tenant_vm_typed_suite build/lowered wrong.tsv > run.log 2>&1; then echo "accepted a wrong table"; exit 1; else grep -m1 FAIL run.log; fi
