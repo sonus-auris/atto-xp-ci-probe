@@ -1,0 +1,31 @@
+name: claude-graal-rebind
+on: { push: { branches: ["mirror/claude-graal-rebind"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  jvm:
+    name: "${{ matrix.side }} ${{ matrix.part }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: { side: [head, base], part: [0, 1, 2, 3, 4, 5] }
+    steps:
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: { version: '25.3', java-version: '25', distribution: graalvm }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq z3 >/dev/null
+          git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.graal.git
+          git fetch -q origin a2c7e1591890bca89e063215b01c0ce89b2b746f 1912cdd7041aecec18da2ab122bf678311a2a5ef && git checkout -q --detach a2c7e1591890bca89e063215b01c0ce89b2b746f
+          if [ ${{ matrix.side }} = head ]; then git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit 1912cdd7041aecec18da2ab122bf678311a2a5ef; fi
+          git log -1 --oneline; echo "tree $(git rev-parse 'HEAD^{tree}')"
+      - working-directory: src
+        run: |
+          (cd src/test/java && find . -name '*Test.java' -o -name '*Tests.java' -o -name 'Test*.java' -o -name '*TestCase.java' | sed 's#^./##' | sort | awk "NR%6==${{ matrix.part }}") > "$RUNNER_TEMP/inc"
+          rc=0; (mvn -B -ntp -q test-compile || mvn -B -ntp -q test-compile) >/dev/null 2>&1; mvn -B -ntp test -Dsurefire.includesFile="$RUNNER_TEMP/inc" -Dsurefire.failIfNoSpecifiedTests=false > "$RUNNER_TEMP/log" 2>&1 || rc=$?
+          mkdir -p "$RUNNER_TEMP/out"; { echo "exit=$rc classes=$(wc -l < "$RUNNER_TEMP/inc")"; grep -E 'Tests run:.*Failures:' "$RUNNER_TEMP/log" | tail -1; } | tee "$RUNNER_TEMP/out/summary"
+          { grep -E '^\[ERROR\]' "$RUNNER_TEMP/log" || true; } | cut -c1-300 | sort -u | head -300 > "$RUNNER_TEMP/out/errors"; head -30 "$RUNNER_TEMP/out/errors"
+          exit $rc
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "gr-${{ matrix.side }}-${{ matrix.part }}", path: "${{ runner.temp }}/out" }
