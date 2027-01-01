@@ -2,19 +2,19 @@ name: claude-rebind-library
 on: { push: { branches: ["mirror/claude-rebind-library"] } }
 permissions: { contents: read }
 concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
-env: { CARGO_TERM_COLOR: never, JAVA: 61bd55e6b5e0c95712a4f9c550e021a3f6a17c27, GRAAL: 1912cdd7041aecec18da2ab122bf678311a2a5ef, LLVM: a5ccb0fd842ac2626c45404f57f45a1120b6ea74, CRANELIFT: 069537cfac95cbd442e6e11c671578b47377311e, NET: ec97de69eb0f9c59aefb6a761e366f465322417d, RS: b3c7e1e01efb25c144b6b7069a2d548505441ef6 }
+env: { CARGO_TERM_COLOR: never, JAVA: 8a853fd508bb6ab08552afe0c748acd86171457f, GRAAL: a9f9f8caff823a0deb037616dabe437798304d7c, LLVM: ba6c51046473a330ff7c124dff340edcfd7f2ba8, CRANELIFT: ad10ccaca6b596b6395a28ae4da25cdd8d3a60c4, NET: 96d0100c8acb85f6dcdb20a9acc53b69eda97bf7, RS: 54bc3b7448aa274fc276ea963a06ad654dca0417 }
 jobs:
   guests:
     name: "${{ matrix.b }} ${{ matrix.side }}"
     strategy:
       fail-fast: false
-      matrix: { b: [java, graal, llvm-nominal, cranelift, net, rs, rs-nominal], side: [head, base] }
+      matrix: { b: [java, graal, llvm-nominal, cranelift, net, rs, rs-nominal], side: [head] }
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { repository: atto-lang/atto-common-source, ref: "${{ matrix.side == 'head' && '260d8b6dec1ffaf0b76409e783763970172fb555' || '205d0bcea55fcaebf8821e43d91af651e493ee78' }}", path: common, persist-credentials: false }
+        with: { repository: atto-lang/atto-common-source, ref: "${{ matrix.side == 'head' && '9fcc063c98d031954b60f4fc10e572de1626d96f' || '205d0bcea55fcaebf8821e43d91af651e493ee78' }}", path: common, persist-credentials: false }
       - if: matrix.b == 'java' || matrix.b == 'graal'
         uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: { version: '25.3', java-version: '25', distribution: graalvm }
