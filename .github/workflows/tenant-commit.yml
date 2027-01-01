@@ -16,7 +16,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: d219de92413b88417b86132d117a4aa793df9831, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: f5773674ec1547c35759ef57b1932488c334c42d, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: 1787b899172c61552d44c8daa3b0a355066f59cb, path: rs, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev && sudo sysctl -w vm.mmap_rnd_bits=28
@@ -46,7 +46,7 @@ jobs:
             export ASAN_OPTIONS=detect_leaks=0; build/tenant_vm_test; build/tenant_vm_lowered_test build/lowered; fi
       - name: Kills and commits, 30 runs
         run: |
-          p=0; for i in $(seq 30); do ok=1; for c in kills_never_part_the_state_from_its_messages a_held_message_has_its_place_in_the_mailbox; do ASAN_OPTIONS=detect_leaks=0 timeout 120 build/tenant_vm_test $c > run.log 2>&1 || { ok=0; grep -vE "OK|RUN" run.log | head -20; }; done; p=$((p+ok)); done; echo "commit passed $p of 30"; [ $p = 30 ]
+          p=0; for i in $(seq 30); do ok=1; for c in kills_never_part_the_state_from_its_messages a_held_message_has_its_place_in_the_mailbox a_held_message_can_outlive_its_target; do ASAN_OPTIONS=detect_leaks=0 timeout 120 build/tenant_vm_test $c > run.log 2>&1 || { ok=0; grep -vE "OK|RUN" run.log | head -20; }; done; p=$((p+ok)); done; echo "commit passed $p of 30"; [ $p = 30 ]
       - name: Typed suite, 20 runs
         if: matrix.build == 'plain' && !cancelled()
         run: |
