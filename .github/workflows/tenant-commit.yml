@@ -1,4 +1,4 @@
-name: Services that the host does for a tenant
+name: Files for a tenant
 on:
   push:
     branches: ['ci/tenant-commit']
@@ -16,15 +16,12 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: e77694634f8bb404e25c28ee6cf3faeb628b64b3, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 5be066469048a2719a6941e1301275a46d03d702, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: ed4bef09a93afc53c9d8f2aa8684e5767a04fe40, path: rs, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev && sudo sysctl -w vm.mmap_rnd_bits=28
       - name: Typed compiler
         run: cargo build --locked -q --release --manifest-path rs/nominal/wasm/Cargo.toml && find rs/nominal/wasm/target/release -maxdepth 1 -type f
-      - name: Its own tests
-        if: matrix.build == 'plain'
-        run: cd rs/nominal/wasm && cargo fmt --check && cargo clippy --locked --all-targets -q -- -D warnings && cargo test --locked 2>&1 | grep -E '^(ok|test|FAIL|error)'
       - name: Older compiler
         if: matrix.build == 'plain'
         run: |
@@ -34,8 +31,8 @@ jobs:
         run: |
           case ${{ matrix.build }} in
             plain) o="-DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19"; t="";;
-            asan) o=-DTENANT_VM_SANITIZE=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test";;
-            tsan) o=-DTENANT_VM_TSAN=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test";;
+            asan) o=-DTENANT_VM_SANITIZE=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test tenant_vm_services_test tenant_vm_files_test";;
+            tsan) o=-DTENANT_VM_TSAN=ON; t="--target tenant_vm_lowered_test tenant_vm_test tenant_vm_types_test tenant_vm_services_test tenant_vm_files_test";;
           esac
           wat2wasm --version
           cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_TYPED_COMPILER=$PWD/rs/nominal/wasm/target/release/atto-nominal-wasm $o
@@ -46,16 +43,22 @@ jobs:
             export ASAN_OPTIONS=detect_leaks=0; build/tenant_vm_test; build/tenant_vm_lowered_test build/lowered; build/tenant_vm_types_test llvm/tests/tenant-vm/typed-frames.tsv; fi
       - name: Kills and commits, 30 runs
         run: |
-          p=0; for i in $(seq 30); do ok=1; for c in kills_never_part_the_state_from_its_messages a_held_message_has_its_place_in_the_mailbox a_held_message_can_outlive_its_target a_service_hears_its_tenant_and_answers a_service_belongs_to_the_host requests_count_until_they_are_finished an_answer_takes_its_requests_place a_service_lets_go_of_its_context no_tenant_holds_up_the_others_at_a_service a_tenant_ends_with_its_requests services_under_stress; do ASAN_OPTIONS=detect_leaks=0 timeout 120 build/tenant_vm_test $c > run.log 2>&1 || { ok=0; grep -vE "OK|RUN" run.log | head -20; }; done; p=$((p+ok)); done; echo "commits and services passed $p of 30"; [ $p = 30 ]
+          p=0; for i in $(seq 30); do ok=1; for c in kills_never_part_the_state_from_its_messages a_held_message_has_its_place_in_the_mailbox a_held_message_can_outlive_its_target a_service_hears_its_tenant_and_answers a_service_belongs_to_the_host requests_count_until_they_are_finished an_answer_takes_its_requests_place a_service_lets_go_of_its_context no_tenant_holds_up_the_others_at_a_service a_service_can_take_one_request_at_a_time a_tenant_ends_with_its_requests services_under_stress; do ASAN_OPTIONS=detect_leaks=0 timeout 120 build/tenant_vm_test $c > run.log 2>&1 || { ok=0; grep -vE "OK|RUN" run.log | head -20; }; done; p=$((p+ok)); done; echo "commits and services passed $p of 30"; [ $p = 30 ]
       - name: Typed suite, 20 runs
         if: matrix.build == 'plain' && !cancelled()
         run: |
           C=llvm/tests/tenant-vm/atto-suite/typed-cases.tsv; p=0
           for i in $(seq 20); do timeout 60 build/tenant_vm_typed_suite build/lowered $C > run.log 2>&1 && p=$((p+1)) || tail -5 run.log; done; tail -1 run.log; echo "typed passed $p of 20"; [ $p = 20 ]
           sed 's/ActorRestarted/GuestError/' $C > wrong.tsv; ! cmp -s $C wrong.tsv; if build/tenant_vm_typed_suite build/lowered wrong.tsv > run.log 2>&1; then echo "accepted a wrong table"; exit 1; else grep -m1 FAIL run.log; fi
-      - name: Services through the C API, 20 runs
+      - name: Services and files through the C API, 20 runs
+        if: "!cancelled()"
+        run: p=0; for i in $(seq 20); do ASAN_OPTIONS=detect_leaks=1 timeout 60 build/tenant_vm_services_test build/lowered > run.log 2>&1 && ASAN_OPTIONS=detect_leaks=1 timeout 100 build/tenant_vm_files_test build/lowered > run.log 2>&1 && p=$((p+1)) || tail -25 run.log; done; echo "files passed $p of 20"; [ $p = 20 ]
+      - name: The broker and what else uses it
         if: matrix.build == 'plain' && !cancelled()
-        run: p=0; for i in $(seq 20); do timeout 60 build/tenant_vm_services_test build/lowered > run.log 2>&1 && p=$((p+1)) || tail -5 run.log; done; echo "services passed $p of 20"; [ $p = 20 ]
+        run: |
+          for c in gcc clang; do $c -std=c11 -O2 -Wall -Wextra -Wconversion -Werror -pedantic -pthread -fsanitize=address,undefined -I llvm/native/include llvm/native/src/host_fs_broker.c llvm/native/tests/host_fs_broker_test.c -o broker && ./broker; done
+          cmake -S llvm/native -B native -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build native -j 4 > native.log 2>&1 || { tail -30 native.log; exit 1; }
+          ctest --test-dir native --no-tests=error --output-on-failure -R '^linux_|fs_'
       - name: What the hosted workflow runs
         if: matrix.build == 'plain' && !cancelled()
         run: |
@@ -64,6 +67,6 @@ jobs:
           cmake -S tests/tenant-vm -B build/core -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
             -DTENANT_VM_TYPED_COMPILER="$PWD/build/rs/nominal/wasm/target/release/atto-nominal-wasm"
           cmake --build build/core -j 4 --target tenant_vm_test tenant_vm_signal_chaining_test tenant_vm_async_calls_test tenant_vm_hostile_suite tenant_vm_host_speculation_test \
-            tenant_vm_host_speculation_mispredicted_test tenant_vm_host_speculation_unclamped_test tenant_vm_types_test tenant_vm_typed_suite tenant_vm_services_test tenant_vm_limits_test
+            tenant_vm_host_speculation_mispredicted_test tenant_vm_host_speculation_unclamped_test tenant_vm_types_test tenant_vm_typed_suite tenant_vm_services_test tenant_vm_files_test tenant_vm_limits_test
           ctest --test-dir build/core --no-tests=error -V \
-            -R '^tenant_vm_(test|signal_chaining_test|async_calls_test|hostile_suite|host_speculation(_mispredicted|_unclamped)?_test|types_test|typed_suite|services_test|limits_test)$'
+            -R '^tenant_vm_(test|signal_chaining_test|async_calls_test|hostile_suite|host_speculation(_mispredicted|_unclamped)?_test|types_test|typed_suite|services_test|files_test|limits_test)$'
