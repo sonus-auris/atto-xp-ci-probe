@@ -1,0 +1,31 @@
+name: node-mutations
+on: push
+permissions:
+  contents: read
+jobs:
+  mutation:
+    name: ${{ matrix.bug }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        bug: [none, lie-stops, part-stops, first-only, any-tenant, no-check, low-level, swapped, lost-part, guessed-none, forgets-repeat, sees-nothing, stale-is-no]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {path: probe, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: 291982be94376ea7b7b86b21cc00458f0fc48750, path: log, persist-credentials: false}
+      - env:
+          BUG: ${{ matrix.bug }}
+          ATTO_CHAOS_SECONDS: 40
+        run: |
+          cd log
+          [ "$BUG" = none ] || bash ../probe/nodes-mut.sh "$BUG"
+          cargo test --locked --no-run && (cd net; cargo test --locked --no-run) || { echo "MUTATION $BUG does not compile"; exit 1; }
+          set +e
+          cargo test --locked --no-fail-fast --lib --test replica > out 2>&1; s=$?
+          (cd net; cargo test --locked --no-fail-fast --lib --test transfers -- --nocapture) >> out 2>&1; t=$?
+          grep -E '^test .*FAILED|transfers, |^test result' out | sort -u
+          [ "$BUG" != none ] || [ "$s$t" = 00 ] || cat out
+          echo "MUTATION $BUG exit=$s $t"
