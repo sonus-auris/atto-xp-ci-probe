@@ -1,0 +1,21 @@
+name: steps
+on: push
+permissions:
+  contents: read
+jobs:
+  steps:
+    name: ${{ matrix.step }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [prepares, decides, follows, nodes_lose]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: b7de73cc03438986a17073a875acde97635927c7, path: log, persist-credentials: false}
+      - run: |
+          cd log/net; cargo test --locked --test steps --no-run
+          set +e
+          time cargo test --locked --test steps ${{ matrix.step }} -- --nocapture > out 2>&1; s=$?
+          grep -hE '^step|^test ' out | sed 's/^/STEPS /'; grep -h -A4 'panicked at' out | sed 's/^/STEPS /'; echo "STEPS ${{ matrix.step }} exit=$s"; [ $s = 0 ] || tail -150 out; exit $s
