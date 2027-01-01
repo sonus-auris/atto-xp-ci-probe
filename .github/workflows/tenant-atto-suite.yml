@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 05cb8fd33f50891d94272e124d5247ca663aadbd, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 84bb169c6c326f3ab7171cd0f7bd5140305ef853, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.net, ref: 8f5702f312d6509756dc777d72e0018db36f1f22, path: net, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -29,7 +29,8 @@ jobs:
         run: |
           cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc \
             -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19
-          cmake --build build -j 4 --target tenant_vm_atto_suite > build.log 2>&1 || { tail -30 build.log; exit 1; }
+          cmake --build build -j 4 --target tenant_vm_atto_suite tenant_vm_hostile_suite tenant_vm_artifact_key_test > build.log 2>&1 || { tail -30 build.log; exit 1; }
+          ctest --test-dir build --no-tests=error --output-on-failure -R "^tenant_vm_(atto_suite|hostile_suite|artifact_key.*)$"
           for g in build/lowered/atto_*; do jq -r '"\(.input) \(.input_sha256[:12])"' $g/manifest.json; done
       - name: Hosts
         run: |
