@@ -1,5 +1,5 @@
-name: claude-sock2
-on: { push: { branches: ["mirror/claude-sock2"] } }
+name: claude-sock3
+on: { push: { branches: ["mirror/claude-sock3"] } }
 permissions: { contents: read }
 concurrency: { group: "java-${{ github.ref }}", cancel-in-progress: true }
 jobs:
@@ -15,8 +15,8 @@ jobs:
         with: { version: '25.3', java-version: '25', distribution: graalvm }
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq z3 >/dev/null
-          git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.java.git
-          git fetch -q origin ${{ matrix.side == 'head' && 'd057faf25f8dd014de1c2f78932a867a68d2e3fa' || '1df7503f3b30c7ad312020e0a7f198d68868276b' }} && git checkout -q --detach FETCH_HEAD
+          git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.graal.git
+          git fetch -q origin ${{ matrix.side == 'head' && '20ce3ef753c182a38123ccc6058df400fbb9bdb3' || '9154924ef30d16cfb091d64d78598109979153d1' }} && git checkout -q --detach FETCH_HEAD
           git log -1 --oneline; echo "tree $(git rev-parse 'HEAD^{tree}')"
       - working-directory: src
         run: |
@@ -27,4 +27,4 @@ jobs:
           exit $rc
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "java-${{ matrix.side }}-${{ matrix.part }}", path: "${{ runner.temp }}/out" }
+        with: { name: "graal-${{ matrix.side }}-${{ matrix.part }}", path: "${{ runner.temp }}/out" }
