@@ -1,0 +1,60 @@
+name: Compiled .atto actors in tenant VMs
+on:
+  push:
+    branches: ['ci/tenant-atto-suite']
+permissions:
+  contents: read
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 05cb8fd33f50891d94272e124d5247ca663aadbd, path: llvm, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.net, ref: 8f5702f312d6509756dc777d72e0018db36f1f22, path: net, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: 1d634d9f176b107cae8370241b15b6e33b70c20a, path: cranelift, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.java, ref: 8e599c429a5c9bd7bea6ddaad1d171dd9e9944e9, path: java, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev
+      - name: Compiler, from source
+        run: |
+          cmake -S llvm -B cc -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DLLVM_DIR=/usr/lib/llvm-19/lib/cmake/llvm > cc.log 2>&1 || { tail -30 cc.log; exit 1; }
+          cmake --build cc --target oreslang-llvmc > cc.log 2>&1 || { grep -E 'error' cc.log | head -20; exit 1; }
+      - name: Core and guests
+        run: |
+          cmake -S llvm/tests/tenant-vm -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_ATTO_COMPILER=$PWD/cc/oreslang-llvmc \
+            -DTENANT_VM_REQUIRE_ATTO_GUESTS=ON -DTENANT_VM_WASM_CLANG=/usr/bin/clang-19 -DTENANT_VM_WASM_LD=/usr/bin/wasm-ld-19
+          cmake --build build -j 4 --target tenant_vm_atto_suite > build.log 2>&1 || { tail -30 build.log; exit 1; }
+          for g in build/lowered/atto_*; do jq -r '"\(.input) \(.input_sha256[:12])"' $g/manifest.json; done
+      - name: Hosts
+        run: |
+          (cd net/verification/Atto.Net.TenantVmHostileSuite && dotnet build -c Release -v q -o ../../../o-net && dotnet publish -c Release -v q -o ../../../o-aot -p:PublishAot=true -p:TreatWarningsAsErrors=false)
+          (cd cranelift/verification/tenant-vm-hostile-suite && export TENANT_VM_LIB_DIR=$GITHUB_WORKSPACE/build/libtenantvm && cargo fmt --check && cargo clippy --release --locked -q -- -D warnings && cargo build --release --locked -q)
+          if [ $(uname -m) = x86_64 ]; then a=x64; sum=e0be791c8fda4d03b6b0a0cb824fef3149736170057b3a515252b44419606af0; else a=aarch64; sum=b4580d9f223d0a4b3a1757e58b18ff4c1db950e67e105fc5cb741457d2384a71; fi
+          curl -fsSL -o graal.tgz https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-25.0.2/graalvm-community-jdk-25.0.2_linux-${a}_bin.tar.gz
+          echo "$sum  graal.tgz" | sha256sum -c; mkdir graal && tar -xzf graal.tgz -C graal --strip-components=1
+          V=java/verification/tenant-vm-hostile-suite
+          graal/bin/javac --release 22 -Xlint:all,-restricted,-try -Werror -d classes java/src/main/java/dev/atto/tenancy/*.java $V/*.java
+          graal/bin/native-image -cp classes -H:+UnlockExperimentalVMOptions -H:ConfigurationFileDirectories=$PWD/$V --enable-native-access=ALL-UNNAMED AttoSuite > ni.log 2>&1 || { tail -30 ni.log; exit 1; }
+      - name: Suite, 20 runs in each host
+        run: |
+          L=$PWD/build/libtenantvm/libtenantvm.so; G=$PWD/build/lowered; C=$PWD/llvm/tests/tenant-vm/atto-suite/cases.tsv; bad=0
+          sed 's/5 12 10 10/5 12 10 11/' $C > wrong.tsv; ! cmp -s $C wrong.tsv
+          suite() { case $1 in
+            c) build/tenant_vm_atto_suite $G $2;;
+            net-jit) dotnet o-net/Atto.Net.TenantVmHostileSuite.dll atto $L $G $2;;
+            net-aot) o-aot/Atto.Net.TenantVmHostileSuite atto $L $G $2;;
+            rust) cranelift/verification/tenant-vm-hostile-suite/target/release/atto-suite $G $2;;
+            java) graal/bin/java --enable-native-access=ALL-UNNAMED -cp classes AttoSuite $L $G $2;;
+            java-native) ./attosuite $L $G $2;; esac; }
+          export -f suite; export L G
+          for h in c net-jit net-aot rust java java-native; do
+            pass=0; for i in $(seq 20); do if timeout 60 bash -c "suite $h $C" > run.log 2>&1; then pass=$((pass+1)); else echo "$h run $i failed"; tail -15 run.log; fi; done
+            tail -1 run.log; echo "$h passed $pass of 20"; [ $pass = 20 ] || bad=1
+            if timeout 60 bash -c "suite $h wrong.tsv" > run.log 2>&1; then echo "$h accepted a wrong table"; bad=1; else echo "$h refused a wrong table: $(grep -m1 FAIL run.log)"; fi
+          done; [ $bad = 0 ]
