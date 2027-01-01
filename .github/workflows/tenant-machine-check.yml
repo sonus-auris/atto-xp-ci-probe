@@ -16,7 +16,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: d77935ed865f01153fea045094ebedcf0c60d22b, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 8cd1ea233cf7432e45694e32783224741986950b, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: 6612bddeff0a7f0fdb86c60c5c43adb58fc13e81, path: rs, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-17 clang-18 clang-19 llvm-19-dev lld-19 ninja-build wabt cmake libssl-dev zlib1g-dev
