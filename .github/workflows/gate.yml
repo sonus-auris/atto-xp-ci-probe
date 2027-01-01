@@ -1,0 +1,27 @@
+name: event-sourced-cranelift-gate
+on: push
+permissions:
+  contents: read
+
+jobs:
+  own-tests:
+    name: own tests (${{ matrix.side }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{side: head, ref: 91745300141467f3c5cde888a40479abb3b4aca7}, {side: main, ref: 805d7fc2188ab4b313397d766d9cb71900df6cfb}]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.cranelift
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: |
+          set +e; set -uo pipefail
+          cargo test --locked --no-fail-fast > test.log 2>&1; echo "exit $?"
+          grep -E '^test .* \.\.\. ' test.log | sed 's/ \.\.\. /\t/' | sort > results.txt
+          grep -E '^test result|^error' test.log | sort | uniq -c | head -60
+          grep -aE -B2 -A25 "^---- .* stdout ----|^error(\[|:)" test.log | head -150
+          echo "TOTAL $(grep -c 'ok$' results.txt) ok, $(grep -c 'FAILED$' results.txt) failed"; grep 'FAILED$' results.txt | sed 's/^/FAILED-TEST /' || true
