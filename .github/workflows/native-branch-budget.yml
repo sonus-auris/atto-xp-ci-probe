@@ -1,0 +1,35 @@
+name: Native bounded structured branch budget
+on: { push: { branches: ["core-l2-refuse-3ebd7224"] } }
+
+permissions:
+  contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: native-branch-budget-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3ebd72249f2451dda5f46c5f8538dd37d10f9ef7
+          persist-credentials: false
+          repository: atto-lang/atto-source.llvm
+      - name: Execute exact bounded native branch cases
+        if: ${{ !cancelled() }}
+        env:
+          EXPECTED_HEAD: 3ebd72249f2451dda5f46c5f8538dd37d10f9ef7
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD 'HEAD^{tree}'
+          sudo apt-get update -qq
+          sudo apt-get install -y build-essential cmake clang llvm-dev
+          cmake -S . -B "$RUNNER_TEMP/branch-build" -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release -DLLVM_DIR="$(llvm-config --cmakedir)"
+          cmake --build "$RUNNER_TEMP/branch-build" --target oreslang-llvmc --parallel 2
+          bash tests/native_branch_budget.sh "$RUNNER_TEMP/branch-build/oreslang-llvmc" clang
+          git diff --exit-code HEAD
