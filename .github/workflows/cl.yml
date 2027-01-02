@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SHA: f98ddd9218344a7c0541126356849bc0e95f2f2e
+  SHA: 0d92c596d867503e751feff02fe6e5bba64c13ef
 jobs:
   test:
     strategy:
@@ -30,7 +30,7 @@ jobs:
           set -euo pipefail
           git init -q src && cd src
           git fetch -q --depth 1 https://github.com/atto-lang/atto-source.cranelift.git "$SHA"
-          git checkout -q FETCH_HEAD
+          git checkout -q --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$SHA"
           rustup show active-toolchain || rustup toolchain install
       - name: Lint
