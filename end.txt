@@ -1,0 +1,690 @@
++ sudo apt-get update -q
++ sudo apt-get install -qy clang libsqlite3-dev
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.5-fpm.service
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
++ cargo build -q --locked --manifest-path llvm/nominal-compiler/Cargo.toml --bin atto-llvm
+warning: unused import: `self as receipt`
+ --> ../src/compiler_cache_key_policy.rs:4:40
+  |
+4 | use crate::compiler_artifact_receipt::{self as receipt,hmac,equal};
+  |                                        ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Module`
+ --> ../src/nominal_actor_sites.rs:9:50
+  |
+9 | use cranelift_module::{DataDescription, Linkage, Module};
+  |                                                  ^^^^^^
+
+warning: field `source` is never read
+  --> ../src/owned_unwind.rs:14:31
+   |
+14 | struct Parser { t:Vec<Token>, source:String, at:usize, formals:BTreeMap<String,u32>, consumed:BTreeSet<u32> }
+   |        ------                 ^^^^^^
+   |        |
+   |        field in this struct
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: struct `Dependency` is never constructed
+ --> ../src/compiler_cache_key.rs:6:12
+  |
+6 | pub struct Dependency<'a> {
+  |            ^^^^^^^^^^
+
+warning: struct `Input` is never constructed
+  --> ../src/compiler_cache_key.rs:11:12
+   |
+11 | pub struct Input<'a> {
+   |            ^^^^^
+
+warning: function `identity` is never used
+  --> ../src/compiler_cache_key.rs:25:4
+   |
+25 | fn identity(out: &mut Vec<u8>, value: &str) -> Result<(), &'static str> {
+   |    ^^^^^^^^
+
+warning: function `digest` is never used
+  --> ../src/compiler_cache_key.rs:33:4
+   |
+33 | fn digest(out: &mut Vec<u8>, value: &str) -> Result<(), &'static str> {
+   |    ^^^^^^
+
+warning: function `encode` is never used
+  --> ../src/compiler_cache_key.rs:47:8
+   |
+47 | pub fn encode(input: &Input<'_>) -> Result<String, &'static str> {
+   |        ^^^^^^
+
+warning: constant `HEADER` is never used
+ --> ../src/compiler_artifact_receipt.rs:5:11
+  |
+5 | pub const HEADER: usize = 112;
+  |           ^^^^^^
+
+warning: constant `MAX_ARTIFACT` is never used
+ --> ../src/compiler_artifact_receipt.rs:6:11
+  |
+6 | pub const MAX_ARTIFACT: usize = 4 * 1024 * 1024;
+  |           ^^^^^^^^^^^^
+
+warning: constant `MAGIC` is never used
+ --> ../src/compiler_artifact_receipt.rs:7:7
+  |
+7 | const MAGIC: &[u8; 8] = b"ATTOCAC1";
+  |       ^^^^^
+
+warning: constant `DOMAIN` is never used
+ --> ../src/compiler_artifact_receipt.rs:8:7
+  |
+8 | const DOMAIN: &[u8] = b"atto.compiler.artifact-receipt.v1\0";
+  |       ^^^^^^
+
+warning: constant `INVALID` is never used
+ --> ../src/compiler_artifact_receipt.rs:9:7
+  |
+9 | const INVALID: &str = "E_CACHE_RECEIPT: invalid envelope";
+  |       ^^^^^^^
+
+warning: function `hmac` is never used
+  --> ../src/compiler_artifact_receipt.rs:10:15
+   |
+10 | pub(crate) fn hmac(secret: &[u8; 32], message: &[u8]) -> [u8; 32] {
+   |               ^^^^
+
+warning: function `tag` is never used
+  --> ../src/compiler_artifact_receipt.rs:23:4
+   |
+23 | fn tag(secret: &[u8; 32], header: &[u8]) -> [u8; 32] {
+   |    ^^^
+
+warning: function `equal` is never used
+  --> ../src/compiler_artifact_receipt.rs:29:15
+   |
+29 | pub(crate) fn equal(a: &[u8], b: &[u8]) -> bool {
+   |               ^^^^^
+
+warning: function `seal` is never used
+  --> ../src/compiler_artifact_receipt.rs:35:8
+   |
+35 | pub fn seal(key: &[u8; 32], artifact: &[u8], secret: &[u8; 32]) -> Result<Vec<u8>, &'static str> {
+   |        ^^^^
+
+warning: function `verify` is never used
+  --> ../src/compiler_artifact_receipt.rs:46:8
+   |
+46 | pub fn verify(key: &[u8; 32], envelope: &[u8], secret: &[u8; 32]) -> Result<Vec<u8>, &'static str> {
+   |        ^^^^^^
+
+warning: constant `O_RDONLY` is never used
+  --> ../src/compiler_artifact_store.rs:15:7
+   |
+15 | const O_RDONLY: c_int = 0;
+   |       ^^^^^^^^
+
+warning: constant `O_WRONLY` is never used
+  --> ../src/compiler_artifact_store.rs:16:7
+   |
+16 | const O_WRONLY: c_int = 1;
+   |       ^^^^^^^^
+
+warning: constant `O_CREAT` is never used
+  --> ../src/compiler_artifact_store.rs:17:7
+   |
+17 | const O_CREAT: c_int = 0o100;
+   |       ^^^^^^^
+
+warning: constant `O_EXCL` is never used
+  --> ../src/compiler_artifact_store.rs:18:7
+   |
+18 | const O_EXCL: c_int = 0o200;
+   |       ^^^^^^
+
+warning: constant `O_DIRECTORY` is never used
+  --> ../src/compiler_artifact_store.rs:19:7
+   |
+19 | const O_DIRECTORY: c_int = 0o200000;
+   |       ^^^^^^^^^^^
+
+warning: constant `O_NOFOLLOW` is never used
+  --> ../src/compiler_artifact_store.rs:20:7
+   |
+20 | const O_NOFOLLOW: c_int = 0o400000;
+   |       ^^^^^^^^^^
+
+warning: constant `O_CLOEXEC` is never used
+  --> ../src/compiler_artifact_store.rs:21:7
+   |
+21 | const O_CLOEXEC: c_int = 0o2000000;
+   |       ^^^^^^^^^
+
+warning: constant `O_PATH` is never used
+  --> ../src/compiler_artifact_store.rs:22:7
+   |
+22 | const O_PATH: c_int = 0o10000000;
+   |       ^^^^^^
+
+warning: constant `LOCK_EX` is never used
+  --> ../src/compiler_artifact_store.rs:23:7
+   |
+23 | const LOCK_EX: c_int = 2;
+   |       ^^^^^^^
+
+warning: constant `LOCK_NB` is never used
+  --> ../src/compiler_artifact_store.rs:24:7
+   |
+24 | const LOCK_NB: c_int = 4;
+   |       ^^^^^^^
+
+warning: constant `LOCK_UN` is never used
+  --> ../src/compiler_artifact_store.rs:25:7
+   |
+25 | const LOCK_UN: c_int = 8;
+   |       ^^^^^^^
+
+warning: constant `PENDING` is never used
+  --> ../src/compiler_artifact_store.rs:26:7
+   |
+26 | const PENDING: &str = ".pending";
+   |       ^^^^^^^
+
+warning: function `invalid` is never used
+  --> ../src/compiler_artifact_store.rs:34:4
+   |
+34 | fn invalid(detail: &str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData,detail) }
+   |    ^^^^^^^
+
+warning: function `slot` is never used
+  --> ../src/compiler_artifact_store.rs:35:4
+   |
+35 | fn slot(key: &[u8;32]) -> String { format!("slot-{:x}",key[0] >> 4) }
+   |    ^^^^
+
+warning: function `open_child` is never used
+  --> ../src/compiler_artifact_store.rs:36:4
+   |
+36 | fn open_child(root:&File,name:&str,flags:c_int,mode:c_int)->io::Result<File>{
+   |    ^^^^^^^^^^
+
+warning: struct `Held` is never constructed
+  --> ../src/compiler_artifact_store.rs:47:8
+   |
+47 | struct Held(File);
+   |        ^^^^
+
+warning: associated function `take` is never used
+  --> ../src/compiler_artifact_store.rs:49:8
+   |
+48 | impl Held {
+   | --------- associated function in this implementation
+49 |     fn take(file:File,mode:c_int)->io::Result<Self>{
+   |        ^^^^
+
+warning: function `remove_pending` is never used
+  --> ../src/compiler_artifact_store.rs:59:4
+   |
+59 | fn remove_pending(root:&File)->io::Result<()> {
+   |    ^^^^^^^^^^^^^^
+
+warning: struct `LockedRoot` is never constructed
+  --> ../src/compiler_artifact_store.rs:68:8
+   |
+68 | struct LockedRoot { directory: File }
+   |        ^^^^^^^^^^
+
+warning: associated items `directory` and `open` are never used
+  --> ../src/compiler_artifact_store.rs:70:8
+   |
+69 | impl LockedRoot {
+   | --------------- associated items in this implementation
+70 |     fn directory(&self)->&File { &self.directory }
+   |        ^^^^^^^^^
+71 |     fn open(path:&Path)->io::Result<Self>{
+   |        ^^^^
+
+warning: struct `ArtifactStore` is never constructed
+  --> ../src/compiler_artifact_store.rs:89:12
+   |
+89 | pub struct ArtifactStore { root:LockedRoot }
+   |            ^^^^^^^^^^^^^
+
+warning: associated items `open`, `load`, and `publish` are never used
+   --> ../src/compiler_artifact_store.rs:91:12
+    |
+ 90 | impl ArtifactStore {
+    | ------------------ associated items in this implementation
+ 91 |     pub fn open(path:&Path)->io::Result<Self>{
+    |            ^^^^
+...
+ 98 |     pub fn load(&self,key:&[u8;32],secret:&[u8;32])->io::Result<Option<Vec<u8>>>{
+    |            ^^^^
+...
+129 |     pub fn publish(&self,key:&[u8;32],envelope:&[u8],secret:&[u8;32])->io::Result<()>{
+    |            ^^^^^^^
+
+warning: function `openat` is never used
+  --> ../src/compiler_artifact_store.rs:28:8
+   |
+28 |     fn openat(dirfd: c_int, pathname: *const c_char, flags: c_int, ...) -> c_int;
+   |        ^^^^^^
+
+warning: function `unlinkat` is never used
+  --> ../src/compiler_artifact_store.rs:29:8
+   |
+29 |     fn unlinkat(dirfd: c_int, pathname: *const c_char, flags: c_int) -> c_int;
+   |        ^^^^^^^^
+
+warning: function `renameat` is never used
+  --> ../src/compiler_artifact_store.rs:30:8
+   |
+30 |     fn renameat(oldfd: c_int, old: *const c_char, newfd: c_int, new: *const c_char) -> c_int;
+   |        ^^^^^^^^
+
+warning: function `flock` is never used
+  --> ../src/compiler_artifact_store.rs:31:8
+   |
+31 |     fn flock(fd: c_int, operation: c_int) -> c_int;
+   |        ^^^^^
+
+warning: function `geteuid` is never used
+  --> ../src/compiler_artifact_store.rs:32:8
+   |
+32 |     fn geteuid() -> u32;
+   |        ^^^^^^^
+
+warning: constant `ACTIVE` is never used
+ --> ../src/compiler_artifact_store/authority.rs:9:7
+  |
+9 | const ACTIVE:&str="active";
+  |       ^^^^^^
+
+warning: constant `PENDING_LEDGER` is never used
+  --> ../src/compiler_artifact_store/authority.rs:10:7
+   |
+10 | const PENDING_LEDGER:&str=".ledger.pending";
+   |       ^^^^^^^^^^^^^^
+
+warning: constant `LOCK_SH` is never used
+  --> ../src/compiler_artifact_store/authority.rs:11:7
+   |
+11 | const LOCK_SH:c_int=1;
+   |       ^^^^^^^
+
+warning: constant `RECORD_MAX` is never used
+  --> ../src/compiler_artifact_store/authority.rs:12:7
+   |
+12 | const RECORD_MAX:usize=564;
+   |       ^^^^^^^^^^
+
+warning: struct `Authority` is never constructed
+  --> ../src/compiler_artifact_store/authority.rs:13:19
+   |
+13 | pub(crate) struct Authority{root:LockedRoot}
+   |                   ^^^^^^^^^
+
+warning: struct `Lease` is never constructed
+  --> ../src/compiler_artifact_store/authority.rs:14:19
+   |
+14 | pub(crate) struct Lease{_lock:Held,key:ActiveKey}
+   |                   ^^^^^
+
+warning: method `secret` is never used
+  --> ../src/compiler_artifact_store/authority.rs:15:26
+   |
+15 | impl Lease{pub(crate) fn secret(&self)->[u8;32]{self.key.derived()}}
+   | ----------               ^^^^^^
+   | |
+   | method in this implementation
+
+warning: multiple associated items are never used
+  --> ../src/compiler_artifact_store/authority.rs:17:19
+   |
+16 | impl Authority{
+   | -------------- associated items in this implementation
+17 |     pub(crate) fn open(path:&Path)->io::Result<Self>{
+   |                   ^^^^
+...
+23 |     pub(crate) fn distinct_from(&self,store:&ArtifactStore)->io::Result<()>{
+   |                   ^^^^^^^^^^^^^
+...
+28 |     fn lock(&self,mode:c_int)->io::Result<Held>{
+   |        ^^^^
+...
+31 |     fn read(&self)->io::Result<Vec<u8>>{
+   |        ^^^^
+...
+44 |     fn remove_pending(&self)->io::Result<()>{
+   |        ^^^^^^^^^^^^^^
+...
+51 |     fn replace(&self,bytes:&[u8])->io::Result<()>{
+   |        ^^^^^^^
+...
+64 |     pub(crate) fn provision(&self,scope:&str,epoch:u64,master:[u8;32],expected:&[u8;32])->io::Result<()>{
+   |                   ^^^^^^^^^
+...
+75 |     pub(crate) fn lease(&self,scope:&str,expected:&[u8;32],master:[u8;32])->io::Result<Lease>{
+   |                   ^^^^^
+...
+80 |     pub(crate) fn rotate(&self,scope:&str,old_pin:&[u8;32],old_master:[u8;32],
+   |                   ^^^^^^
+
+warning: struct `NativeSession` is never constructed
+  --> ../src/compiler_artifact_store/session.rs:10:19
+   |
+10 | pub(crate) struct NativeSession {
+   |                   ^^^^^^^^^^^^^
+
+warning: struct `Build` is never constructed
+  --> ../src/compiler_artifact_store/session.rs:14:19
+   |
+14 | pub(crate) struct Build {pub(crate) bytes:Vec<u8>,pub(crate) reused:bool}
+   |                   ^^^^^
+
+warning: associated items `open`, `cache_key`, and `build` are never used
+  --> ../src/compiler_artifact_store/session.rs:16:19
+   |
+15 | impl NativeSession {
+   | ------------------ associated items in this implementation
+16 |     pub(crate) fn open(cache:&Path,authority:&Path,scope:&str,compiler:&str,toolchain:&str)->Result<Self,String>{
+   |                   ^^^^
+...
+24 |     fn cache_key(&self,source:&str)->Result<[u8;32],String>{
+   |        ^^^^^^^^^
+...
+38 |     pub(crate) fn build(&self,source:&str,current_pin:&[u8;32],master:[u8;32],cold:bool)->Result<Build,String>{
+   |                   ^^^^^
+
+warning: struct `ProviderInput` is never constructed
+  --> ../src/compiler_artifact_store/session.rs:53:19
+   |
+53 | pub(crate) struct ProviderInput<'a>{
+   |                   ^^^^^^^^^^^^^
+
+warning: function `provider_ident` is never used
+  --> ../src/compiler_artifact_store/session.rs:56:4
+   |
+56 | fn provider_ident(s:&str)->bool{
+   |    ^^^^^^^^^^^^^^
+
+warning: function `inventory_pins` is never used
+  --> ../src/compiler_artifact_store/session.rs:60:4
+   |
+60 | fn inventory_pins(inputs:&[ProviderInput<'_>])->Result<(String,String),String>{
+   |    ^^^^^^^^^^^^^^
+
+warning: method `build_namespace_provider` is never used
+  --> ../src/compiler_artifact_store/session.rs:84:19
+   |
+79 | impl NativeSession{
+   | ------------------ method in this implementation
+...
+84 |     pub(crate) fn build_namespace_provider(&self,inputs:&[ProviderInput<'_>],
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `INVALID` is never used
+ --> ../src/compiler_cache_key_policy.rs:5:7
+  |
+5 | const INVALID:&str="E_CACHE_KEY_POLICY: invalid scope, epoch or key";
+  |       ^^^^^^^
+
+warning: struct `ActiveKey` is never constructed
+ --> ../src/compiler_cache_key_policy.rs:6:19
+  |
+6 | pub(crate) struct ActiveKey {
+  |                   ^^^^^^^^^
+
+warning: function `valid_scope` is never used
+  --> ../src/compiler_cache_key_policy.rs:11:4
+   |
+11 | fn valid_scope(scope:&str)->bool{
+   |    ^^^^^^^^^^^
+
+warning: associated items `new`, `rotate`, and `derived` are never used
+  --> ../src/compiler_cache_key_policy.rs:15:19
+   |
+14 | impl ActiveKey {
+   | -------------- associated items in this implementation
+15 |     pub(crate) fn new(scope:&str,epoch:u64,master:[u8;32])->Result<Self,&'static str>{
+   |                   ^^^
+...
+19 |     pub(crate) fn rotate(&mut self,epoch:u64,master:[u8;32])->Result<(),&'static str>{
+   |                   ^^^^^^
+...
+25 |     pub(crate) fn derived(&self)->[u8;32]{
+   |                   ^^^^^^^
+
+warning: constant `MAGIC` is never used
+ --> ../src/compiler_cache_ledger.rs:7:7
+  |
+7 | const MAGIC:&[u8;8]=b"ATTOLED1";
+  |       ^^^^^
+
+warning: constant `INVALID` is never used
+ --> ../src/compiler_cache_ledger.rs:8:7
+  |
+8 | const INVALID:&str="E_CACHE_LEDGER: invalid or stale host ledger record";
+  |       ^^^^^^^
+
+warning: constant `MAX` is never used
+ --> ../src/compiler_cache_ledger.rs:9:7
+  |
+9 | const MAX:usize=8+4+512+8+32;
+  |       ^^^
+
+warning: function `record` is never used
+  --> ../src/compiler_cache_ledger.rs:10:15
+   |
+10 | pub(crate) fn record(scope:&str,epoch:u64,master:[u8;32])->Result<Vec<u8>,&'static str>{
+   |               ^^^^^^
+
+warning: function `admit` is never used
+  --> ../src/compiler_cache_ledger.rs:21:15
+   |
+21 | pub(crate) fn admit(scope:&str,bytes:&[u8],expected_digest:&[u8;32],
+   |               ^^^^^
+
++ eventlog/capi/programs.sh llvm programs
+    Updating crates.io index
+    Updating git repository `https://github.com/atto-open-infra/atto-leases.rs.git`
+    Updating git repository `https://github.com/atto-cluster/atto-transport.git`
+    Updating git repository `https://github.com/atto-cluster/atto-consensus.git`
+    Updating git repository `https://github.com/atto-cluster/atto-wire.git`
+    Updating git repository `https://github.com/atto-cluster/atto-wire.git`
+    Updating git repository `https://github.com/atto-cluster/atto-discovery.git`
+    Updating git repository `https://github.com/atto-cluster/atto-messaging.git`
+    Updating git repository `https://github.com/atto-cluster/atto-node.git`
+    Updating git repository `https://github.com/atto-cluster/atto-registry.git`
+    Updating git repository `https://github.com/atto-cluster/atto-broker.git`
+    Updating git repository `https://github.com/atto-lang/atto-source.rust.git`
+    Updating git repository `https://github.com/atto-cluster/atto-streams.git`
+ Downloading crates ...
+  Downloaded block-buffer v0.10.4
+  Downloaded ahash v0.8.17
+  Downloaded bitflags v1.3.2
+  Downloaded bitflags v2.13.4
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded errno v0.3.15
+  Downloaded untrusted v0.9.0
+  Downloaded cpufeatures v0.2.17
+  Downloaded ctrlc v3.5.4
+  Downloaded cfg-if v1.0.5
+  Downloaded raft-proto v0.7.0
+  Downloaded cfg_aliases v0.2.2
+  Downloaded fxhash v0.2.1
+  Downloaded getset v0.1.8
+  Downloaded crypto-common v0.1.7
+  Downloaded rand_chacha v0.3.1
+  Downloaded quote v1.0.47
+  Downloaded version_check v0.9.5
+  Downloaded generic-array v0.14.7
+  Downloaded shlex v2.0.1
+  Downloaded thiserror v1.0.69
+  Downloaded fallible-iterator v0.3.0
+  Downloaded rand_core v0.6.4
+  Downloaded thiserror-impl v1.0.69
+  Downloaded digest v0.10.7
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded jobserver v0.1.36
+  Downloaded sha2 v0.10.9
+  Downloaded pkg-config v0.3.34
+  Downloaded erased-serde v0.3.31
+  Downloaded subtle v2.6.1
+  Downloaded zeroize v1.9.2
+  Downloaded byteorder v1.5.1
+  Downloaded getrandom v0.2.17
+  Downloaded hashlink v0.9.1
+  Downloaded rustversion v1.0.23
+  Downloaded smallvec v1.16.8
+  Downloaded zstd v0.13.6
+  Downloaded once_cell v1.21.4
+  Downloaded unicode-ident v1.0.27
+  Downloaded crc32fast v1.5.6
+  Downloaded bytes v1.12.2
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded zstd-safe v7.4.2
+  Downloaded proc-macro2 v1.0.113
+  Downloaded slog v2.8.3
+  Downloaded aho-corasick v1.1.5
+  Downloaded protobuf-codegen v2.28.0
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded rustls-webpki v0.103.17
+  Downloaded rand v0.8.8
+  Downloaded typenum v1.20.1
+  Downloaded hashbrown v0.14.5
+  Downloaded rusqlite v0.32.1
+  Downloaded regex v1.13.2
+  Downloaded protobuf v2.28.0
+  Downloaded raft v0.7.0
+  Downloaded cc v1.16.0
+  Downloaded vcpkg v0.2.15
+  Downloaded syn v2.0.119
+  Downloaded zerocopy v0.8.66
+  Downloaded nix v0.32.0
+  Downloaded regex-syntax v0.8.12
+  Downloaded rustls v0.23.49
+  Downloaded rustix v1.1.7
+  Downloaded regex-automata v0.4.19
+  Downloaded zstd-sys v2.2.1+zstd.1.6.0
+  Downloaded libc v0.2.192
+  Downloaded ring v0.17.14
+  Downloaded linux-raw-sys v0.12.1
+  Downloaded libsqlite3-sys v0.30.1
+  Downloaded protobuf-build v0.14.1
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling version_check v0.9.5
+   Compiling pkg-config v0.3.34
+   Compiling zerocopy v0.8.66
+   Compiling once_cell v1.21.4
+   Compiling ahash v0.8.17
+   Compiling proc-macro2 v1.0.113
+   Compiling memchr v2.8.4
+   Compiling jobserver v0.1.36
+   Compiling cc v1.16.0
+   Compiling bytes v1.12.2
+   Compiling getrandom v0.2.17
+   Compiling protobuf v2.28.0
+   Compiling aho-corasick v1.1.5
+   Compiling bitflags v2.13.4
+   Compiling unicode-ident v1.0.27
+   Compiling regex-syntax v0.8.12
+   Compiling ring v0.17.14
+   Compiling vcpkg v0.2.15
+   Compiling quote v1.0.47
+   Compiling libsqlite3-sys v0.30.1
+   Compiling regex-automata v0.4.19
+   Compiling generic-array v0.14.7
+   Compiling untrusted v0.9.0
+   Compiling rustversion v1.0.23
+   Compiling zeroize v1.9.2
+   Compiling serde_core v1.0.230
+   Compiling rustls-pki-types v1.16.0
+   Compiling regex v1.13.2
+   Compiling protobuf-codegen v2.28.0
+   Compiling hashbrown v0.14.5
+   Compiling zstd-sys v2.2.1+zstd.1.6.0
+   Compiling bitflags v1.3.2
+   Compiling typenum v1.20.1
+   Compiling rustls v0.23.49
+   Compiling serde v1.0.230
+   Compiling cfg_aliases v0.2.2
+   Compiling nix v0.32.0
+   Compiling protobuf-build v0.14.1
+   Compiling hashlink v0.9.1
+   Compiling syn v2.0.119
+   Compiling rustls-webpki v0.103.17
+   Compiling smallvec v1.16.8
+   Compiling subtle v2.6.1
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling atto-wire v0.1.0 (https://github.com/atto-cluster/atto-wire.git?rev=aab6ab0dd1571da40d1ad1b95183947416786fa3#aab6ab0d)
+   Compiling fallible-iterator v0.3.0
+   Compiling rusqlite v0.32.1
+   Compiling slog v2.8.3
+   Compiling raft-proto v0.7.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_core v0.6.4
+   Compiling zstd-safe v7.4.2
+   Compiling thiserror v1.0.69
+   Compiling rand_chacha v0.3.1
+   Compiling erased-serde v0.3.31
+   Compiling thiserror-impl v1.0.69
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling atto-wire v0.1.0 (https://github.com/atto-cluster/atto-wire.git?rev=28f0783f0f97efb382ed46fd143a8f6f8358c1d5#28f0783f)
+   Compiling byteorder v1.5.1
+   Compiling crc32fast v1.5.6
+   Compiling fxhash v0.2.1
+   Compiling digest v0.10.7
+   Compiling atto-transport v0.1.0 (https://github.com/atto-cluster/atto-transport.git?rev=42e4d1dc8ec2fb158a16178f4ca4337b7fbe5b34#42e4d1dc)
+   Compiling ctrlc v3.5.4
+   Compiling rand v0.8.8
+   Compiling atto-streams v0.1.0 (https://github.com/atto-cluster/atto-streams.git?rev=dd74f7ffd5b3206ce4c723a89416a273d6f80366#dd74f7ff)
+   Compiling atto-broker v0.1.0 (https://github.com/atto-cluster/atto-broker.git?rev=dc87bff4b54b866a7b05a77638052f6c397b427d#dc87bff4)
+   Compiling getset v0.1.8
+   Compiling atto-messaging v0.1.0 (https://github.com/atto-cluster/atto-messaging.git?rev=8d244c6119e0cef19f1d9e5eab4d573f7978d2e3#8d244c61)
+   Compiling atto-routing-core v0.1.0 (https://github.com/atto-cluster/atto-registry.git?rev=97e6c8f0e34c5777b2de2b34d053ca2af857ae5e#97e6c8f0)
+   Compiling atto-registry v0.1.0 (https://github.com/atto-cluster/atto-registry.git?rev=7a0f782e332d2f259325a8e6af1a49c6f84ea57f#7a0f782e)
+   Compiling atto-rust v0.1.0 (https://github.com/atto-lang/atto-source.rust.git?rev=8e5bdc90a7e2914650b89ef15c829192f34913e5#8e5bdc90)
+   Compiling cpufeatures v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling atto-node v0.1.0 (https://github.com/atto-cluster/atto-node.git?rev=3759961b33cfb6eeb560bdfe2cca6db9fe5ef972#3759961b)
+   Compiling raft v0.7.0
+   Compiling atto-registry v0.1.0 (https://github.com/atto-cluster/atto-registry.git?rev=97e6c8f0e34c5777b2de2b34d053ca2af857ae5e#97e6c8f0)
+   Compiling zstd v0.13.6
+   Compiling atto-transport v0.1.0 (https://github.com/atto-cluster/atto-transport.git?rev=e8660949dd3fa9291525d0571c396d0879f10ff6#e8660949)
+   Compiling atto-discovery v0.1.0 (https://github.com/atto-cluster/atto-discovery.git?rev=916f2c783e5aca4b502cc3dab85a383f89a38ea9#916f2c78)
+   Compiling atto-messaging v0.1.0 (https://github.com/atto-cluster/atto-messaging.git?rev=e63669b8b4f12e4e8b13d025b249219ff6333ba2#e63669b8)
+   Compiling rustix v1.1.7
+   Compiling atto-consensus v0.1.0 (https://github.com/atto-cluster/atto-consensus.git?rev=bce1794f62f1ab27ff126e9a1dd5471909c9cc55#bce1794f)
+   Compiling atto-eventlog v0.1.0 (/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/eventlog)
+   Compiling linux-raw-sys v0.12.1
+   Compiling atto-eventlog-raft v0.1.0 (/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/eventlog/raft)
+   Compiling atto-leases v0.1.0 (https://github.com/atto-open-infra/atto-leases.rs.git?rev=9b4096ac5ad89b0af76eb365875cfeb4b4b212c1#9b4096ac)
+   Compiling atto-eventlog-net v0.1.0 (/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/eventlog/net)
+   Compiling atto-eventlog-c v0.1.0 (/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/eventlog/capi)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 29.89s
+/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/programs/programs/transfers.out/native-cli
+/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/programs/programs/many.out/native-cli
++ cd eventlog/capi
++ cargo fmt --check
++ cargo clippy -q --locked --test programs -- -D warnings
++ cargo test -q --locked --test programs -- --nocapture
+
+running 3 tests
+.seed 4
+.test killed_programs_and_nodes_lose_and_repeat_nothing has been running for over 60 seconds
