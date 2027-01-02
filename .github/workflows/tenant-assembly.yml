@@ -9,10 +9,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel, macos-15, ubuntu-24.04]
+        runner: [macos-26-intel, macos-26, ubuntu-24.04]
         ref: [8bc31a17b38218e3cd97aa7608743f4b7d1429f1, c8ab6a78fc17434307bc800c7a91191980010d2b]
         exclude:
-          - {runner: macos-15, ref: c8ab6a78fc17434307bc800c7a91191980010d2b}
+          - {runner: macos-26, ref: c8ab6a78fc17434307bc800c7a91191980010d2b}
           - {runner: ubuntu-24.04, ref: c8ab6a78fc17434307bc800c7a91191980010d2b}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
