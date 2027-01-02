@@ -10,9 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, ref: 9110646813f45b1e2220177f4150a448f143e95d, fix: with}
-          - {runner: ubuntu-24.04-arm, ref: 9110646813f45b1e2220177f4150a448f143e95d, fix: with}
-          - {runner: macos-26, ref: 9110646813f45b1e2220177f4150a448f143e95d, fix: with}
+          - {runner: ubuntu-24.04, ref: a2522763c3f24ccd745046c04043c6e3d9606cd0, fix: with}
+          - {runner: ubuntu-24.04-arm, ref: a2522763c3f24ccd745046c04043c6e3d9606cd0, fix: with}
+          - {runner: macos-26, ref: a2522763c3f24ccd745046c04043c6e3d9606cd0, fix: with}
     name: ${{ matrix.runner }} ${{ matrix.fix }} the fix
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
