@@ -1,0 +1,22 @@
+name: common2
+on: push
+permissions: {contents: read}
+jobs:
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-common-source, ref: 7f77b44def2b1acf3768a598cdba9bac6527f0cc, persist-credentials: false, fetch-depth: 0}
+      - shell: bash
+        run: |
+          for t in stdlib_profiles stdlib_ownership_spelling virtual_members byte_buffer_reference arena_alignment_reference; do rustc --edition=2021 --test -D warnings tests/$t.rs -o /tmp/$t; /tmp/$t | tail -3; done
+          cargo test --locked --manifest-path tools/atto-stdlib/Cargo.toml 2>&1 | grep -E '^test result|FAILED|error'
+          cargo run --locked --manifest-path tools/atto-stdlib/Cargo.toml -- profile --backend llvm --upstream . --revision HEAD > /tmp/p.json
+          cargo test --locked --manifest-path tools/atto-guests/Cargo.toml 2>&1 | grep -E '^test result|FAILED|error'
+      - shell: bash
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py' 2>&1 | tail -4
+          python3 -m unittest discover -s scripts -p 'test_verify_unsafe_g0_receipts.py' 2>&1 | tail -4
+          node --test tests/verify-editor-lexical-v1.mjs tests/verify-backend-lexical-admission-v1.mjs tests/verify-lexical-case-receipts-v1.mjs tests/verify-llvm-lexical-probe-adapter-v1.mjs | tail -9
+          node tests/verify-string-abi-v1.mjs | tail -2
