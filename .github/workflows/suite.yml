@@ -1,29 +1,7 @@
 name: suite
 on: push
+env: {HEAD: 2fd22efbccc4eec0ff3c6520ba97ad29b04b80bb}
 jobs:
-  nominal:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0, 1, 2]
-    steps:
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.cranelift, ref: 12bdcec2881901fe485de2768dbf55dc4006f022}
-      - uses: actions/setup-node@v4
-        with: {node-version: '22.16.0'}
-      - shell: bash
-        run: |
-          set +e; rc=0
-          tests=$(ls tests/nominal_*.rs | awk "NR%3==${{ matrix.part }}" | sed -E 's|tests/(.*)\.rs|--test \1|')
-          [ ${{ matrix.part }} = 0 ] && tests="$tests --bin orescranelift"
-          cargo test --locked --no-fail-fast $tests > test.txt 2>&1 || { rc=1; echo "TEST FAILED"; grep -E -A25 '^error|panicked|failures:' test.txt | head -250; }
-          grep 'test result' test.txt | sort | uniq -c
-          exit $rc
-  ownership:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@dc50358dde8ac506b84639f93a1a56436dca0422
-    with: {compilers: '["cranelift"]', ref: 12bdcec2881901fe485de2768dbf55dc4006f022, checker-ref: dc50358dde8ac506b84639f93a1a56436dca0422}
   programs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -31,16 +9,33 @@ jobs:
       fail-fast: false
       matrix:
         sanitize: ['0', '1', thread]
-    env: {SANITIZE: '${{ matrix.sanitize }}'}
+    env: {SANITIZE: '${{ matrix.sanitize }}', ATTO_ACTOR_BOUNDARY: '1'}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.cranelift, ref: 12bdcec2881901fe485de2768dbf55dc4006f022}
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.llvm, ref: 02eb1ae0b1641e6853cc8e2c79e40eb8fceff38e, path: native}
+        with: {repository: atto-lang/atto-source.llvm, ref: 2fd22efbccc4eec0ff3c6520ba97ad29b04b80bb}
       - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
-          mv native "$RUNNER_TEMP/native"
-          cargo build --locked --bin attoc-cranelift
-          dirs=$(grep -o 'programs" tasks-v1.*' .github/workflows/nominal-native-guests.yml | cut -d' ' -f2-)
-          echo "$dirs"
-          ATTO_LLVM_ROOT="$RUNNER_TEMP/native" scripts/test-native-programs.sh target/debug/attoc-cranelift "$RUNNER_TEMP/programs" $dirs
+          set -euo pipefail
+          sudo apt-get update -qq; sudo apt-get install -y -qq clang libsqlite3-dev
+          cargo build --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm
+          dirs=$(grep -o 'programs" tasks-v1.*' .github/workflows/native-threads-v1.yml | cut -d' ' -f2-)
+          scripts/test-native-threads.sh nominal-compiler/target/debug/atto-llvm "$RUNNER_TEMP/threads"
+          scripts/test-native-programs.sh nominal-compiler/target/debug/atto-llvm "$RUNNER_TEMP/programs" $dirs
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.llvm, ref: 2fd22efbccc4eec0ff3c6520ba97ad29b04b80bb}
+      - shell: bash
+        run: |
+          set +e; rc=0
+          sudo apt-get update -qq; sudo apt-get install -y -qq clang libsqlite3-dev
+          python3 frontend/nominal_shared/tools/check_upstream_delta.py || rc=1
+          for d in nominal-compiler frontend/nominal_shared; do
+            (cd $d && cargo test --locked --no-fail-fast > test.txt 2>&1) || { rc=1; echo "TEST FAILED"; grep -E -A25 '^error|panicked|failures:' $d/test.txt | head -250; }
+            grep 'test result' $d/test.txt | sort | uniq -c
+          done
+          exit $rc
+  ownership:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@04d7a0c29c226dc4ec74ba79012ac75f9c32c496
+    with: {compilers: '["llvm-actors"]', ref: 2fd22efbccc4eec0ff3c6520ba97ad29b04b80bb, checker-ref: 04d7a0c29c226dc4ec74ba79012ac75f9c32c496}
