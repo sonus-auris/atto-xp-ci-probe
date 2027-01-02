@@ -10,7 +10,7 @@ jobs:
         part: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.cranelift, ref: 36680b9580a81050a87c8c91ca5493165a6935d2}
+        with: {repository: atto-lang/atto-source.cranelift, ref: 12bdcec2881901fe485de2768dbf55dc4006f022}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
@@ -23,7 +23,7 @@ jobs:
           exit $rc
   ownership:
     uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@dc50358dde8ac506b84639f93a1a56436dca0422
-    with: {compilers: '["cranelift"]', ref: 36680b9580a81050a87c8c91ca5493165a6935d2, checker-ref: dc50358dde8ac506b84639f93a1a56436dca0422}
+    with: {compilers: '["cranelift"]', ref: 12bdcec2881901fe485de2768dbf55dc4006f022, checker-ref: dc50358dde8ac506b84639f93a1a56436dca0422}
   programs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -34,7 +34,7 @@ jobs:
     env: {SANITIZE: '${{ matrix.sanitize }}'}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.cranelift, ref: 36680b9580a81050a87c8c91ca5493165a6935d2}
+        with: {repository: atto-lang/atto-source.cranelift, ref: 12bdcec2881901fe485de2768dbf55dc4006f022}
       - uses: actions/checkout@v4
         with: {repository: atto-lang/atto-source.llvm, ref: 02eb1ae0b1641e6853cc8e2c79e40eb8fceff38e, path: native}
       - run: |
