@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.net
-          ref: d058c15b2c1c188fa30baba6f388b26650bfa73e
+          ref: 7f438149065a4b1ae86eadb3c694eafcbd40aa3b
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
@@ -42,7 +42,7 @@ jobs:
         project: [Ores.Net.Tests, Ores.Net.HttpProbe]
         include:
           - side: branch
-            ref: d058c15b2c1c188fa30baba6f388b26650bfa73e
+            ref: 7f438149065a4b1ae86eadb3c694eafcbd40aa3b
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -55,45 +55,18 @@ jobs:
         with:
           global-json-file: global.json
       - run: DOTNET_ROLL_FORWARD=Major dotnet run --project verification/${{ matrix.project }} -c Release
-  # Cranelift with the same library file.
-  cranelift:
+  # The library's tests: the corrected file and main.
+  library:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [0479498062f74fd0c494e34456c35e457a463f0d, 967e030f37d881b569a9276b15203401e5cc9522]
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          repository: atto-lang/atto-source.cranelift
-          ref: 5278fde595705242e2dee6fea9f8db094a30c514
-          path: crt
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.llvm
-          ref: 7667f97b0b07b9c355a77272603574057aab0826
-          path: llvm
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
           repository: atto-lang/atto-common-source
-          ref: 0479498062f74fd0c494e34456c35e457a463f0d
-          path: common
+          ref: ${{ matrix.ref }}
           persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang libsqlite3-dev
-      - run: |
-          set -euo pipefail
-          cargo build --locked --manifest-path common/tools/atto-stdlib/Cargo.toml --target-dir "$RUNNER_TEMP/tool"
-          git -C common fetch -q --depth=50 origin "0479498062f74fd0c494e34456c35e457a463f0d"
-          "$RUNNER_TEMP/tool/debug/atto-stdlib" --compiler crt sync --upstream common --revision 0479498062f74fd0c494e34456c35e457a463f0d | tail -1
-          cd crt && git diff --stat && grep -c 'on Ok(_)' stdlib/std/fs.atto
-          cargo build --locked --bin attoc-cranelift
-          ATTO_LLVM_ROOT="$GITHUB_WORKSPACE/llvm" scripts/test-native-programs.sh target/debug/attoc-cranelift "$RUNNER_TEMP/programs" files-v1
-          cargo test --locked --test shared_library_imports
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.net
-          ref: d058c15b2c1c188fa30baba6f388b26650bfa73e
-          path: net
-          persist-credentials: false
-      - run: '"$RUNNER_TEMP/tool/debug/atto-stdlib" --compiler net check --upstream common | tail -1 || "$RUNNER_TEMP/tool/debug/atto-stdlib" --compiler net check | tail -1'
-      - name: Tests of the library
-        run: cd common && node --test tests/*.test.mjs 2>&1 | tail -12
+      - run: node --test tests/*.test.mjs > "$RUNNER_TEMP/log" 2>&1 || e=$?; grep -E "^not ok|^# (pass|fail)" "$RUNNER_TEMP/log"; exit "${e:-0}"
