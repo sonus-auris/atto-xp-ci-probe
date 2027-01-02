@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 928d9eb0e78eb06cb8360da5ea3c0f592d029350
+          ref: 74598d229e60092514ff95684e9e94aa50581de2
           persist-credentials: false
       # The tests read the SQLite files with node:sqlite.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -39,6 +39,9 @@ jobs:
           cargo build --release --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm
           export ATTO_LLVM="$PWD/nominal-compiler/target/release/atto-llvm"
           node --test ${{ matrix.tests }}
+          if [ "$ES_HOST" = c ] && [ "$ES_SANITIZE" != thread ]; then
+            ES_NODES=1 node --test tests/event_sourced_journals_v1.test.mjs
+          fi
           if [ -n "${{ matrix.power_cuts }}" ]; then
             sudo --preserve-env=ATTO_LLVM "$(command -v node)" tests/event_sourced_service_v1_power_cut.mjs ${{ matrix.power_cuts }}
           fi
