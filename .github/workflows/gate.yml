@@ -1,0 +1,37 @@
+name: net object state full 3ef95eb8
+on: push
+permissions: {contents: read}
+jobs:
+  gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{os: ubuntu-24.04, part: programs}, {os: ubuntu-24.04-arm, part: programs}, {os: ubuntu-24.04, part: upgrade}, {os: ubuntu-24.04, part: saved}]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.net, ref: 3ef95eb8cba4334fd01ef36522f14da603a82bb6, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-common-source, ref: 4b94af8aa8106ef1ab2eb171e44989b7f069f165, path: _common, persist-credentials: false}
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with: {global-json-file: global.json}
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3ef95eb8cba4334fd01ef36522f14da603a82bb6
+          case "${{ matrix.part }}" in
+          programs)
+            dotnet build compiler/Ores.Net.Compiler -c Release -v q --nologo -o "$RUNNER_TEMP/compiler" | tail -3
+            dotnet build runtime/Ores.Net.Runtime.Http -c Release -v q --nologo -o "$RUNNER_TEMP/runtime" | tail -3
+            ci/test-shared-programs.sh "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/runtime" actor-pools-v1 tasks-v1 actor-tasks-v1 task-scope-v1 cleanup-v1 threads-v1 protocol-actors-v1 return-owner-v1 received-mail-v1 enum-actors-v1 object-state-v1 option-state-v1 enums-v1 if-forms-v1 files-v1
+            ci/test-nominal-programs.sh "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/runtime" | tail -15
+            dotnet run --project verification/Ores.Net.Tests -c Release > tests.log 2>&1 || { tail -40 tests.log; exit 1; }
+            grep SUITE_LEDGER tests.log;;
+          upgrade)
+            sudo apt-get update -qq; sudo apt-get install -y -qq clang zlib1g-dev
+            bash ci/test-actor-image.sh 2>&1 | tail -15
+            ATTO_COMMON_SOURCE="$PWD/_common" bash ci/test-general-actor-upgrade.sh 2>&1 | tail -25
+            bash ci/test-durable-deploy.sh 2>&1 | tail -10;;
+          saved)
+            bash ci/test-durable-general-actors.sh 100 native 2>&1 | tail -20;;
+          esac
