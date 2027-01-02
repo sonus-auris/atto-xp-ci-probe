@@ -2,7 +2,7 @@ name: Atto server on the current Java compiler
 
 # The .atto files here are real programs. A change of the language or of the compiler
 # can break them, so they run every night, and when a change to them is ready.
-on: { push: { branches: ["core-rd3-refuse-05f10e72"] } }
+on: { push: { branches: ["core-rd4-refuse-622b6451"] } }
 
 permissions:
   contents: read
