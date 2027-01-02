@@ -1,0 +1,57 @@
+name: Browser copy modes exact-head guests
+on: { push: { branches: ["core-ll-refuse-fd137982"] } }
+
+permissions:
+  contents: read
+# A newer push to a branch or pull request replaces the older run. Runs on main are kept.
+concurrency:
+  group: browser-copy-modes-exact-head-${{ contains(fromJSON('["push","pull_request"]'), github.event_name) && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  browser-copy-guests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      EXPECTED_HEAD: fd137982571f7cd20fa1068c39390c5dc07f5d61
+    steps:
+      - name: Checkout exact source head
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: fd137982571f7cd20fa1068c39390c5dc07f5d61
+          persist-credentials: false
+          fetch-depth: 1
+          repository: atto-lang/atto-source.llvm
+      - name: Use an out-of-tree Cargo target directory
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: echo "CARGO_TARGET_DIR=$RUNNER_TEMP/atto-copy-target" >> "$GITHUB_ENV"
+      - name: Verify source identity
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git status --porcelain)"
+          git rev-parse HEAD^{tree}
+          echo "CARGO_TARGET_DIR=$RUNNER_TEMP/atto-copy-target" >> "$GITHUB_ENV"
+          for p in frontend/src/check.rs frontend/tests/copy_modes_guest.mjs frontend/tests/copy_guest_receipt.mjs frontend/tests/copy_guest_receipt.test.mjs; do
+            test "$(git rev-parse "HEAD:$p")" = "$(git hash-object --no-filters "$p")"
+          done
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: "1.99.1"
+      - name: Test receipt validator (host only)
+        if: ${{ !cancelled() }}
+        run: node --test frontend/tests/copy_guest_receipt.test.mjs
+      - name: Build real browser frontend host compiler
+        if: ${{ !cancelled() }}
+        run: cargo build --locked --offline --manifest-path frontend/Cargo.toml --bin attoc
+      - name: Compile unchanged fixtures and execute actual Wasm guests
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ATTOC="$CARGO_TARGET_DIR/debug/attoc" node frontend/tests/copy_modes_guest.mjs
