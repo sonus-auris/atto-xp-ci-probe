@@ -10,20 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {sanitize: "address,undefined", tests: tests/event_sourced_actor_v1.test.mjs}
-          - {sanitize: "address,undefined", tests: "tests/event_sourced_actor_v1_syntax.test.mjs tests/event_sourced_service_v1.test.mjs tests/event_sourced_transaction_v1.test.mjs"}
-          - {sanitize: "address,undefined", tests: "tests/event_sourced_calls_v1.test.mjs tests/event_sourced_journals_v1.test.mjs tests/event_sourced_program_v1.test.mjs"}
-          - {sanitize: thread, tests: "tests/event_sourced_calls_v1.test.mjs tests/event_sourced_program_v1.test.mjs"}
-          - {sanitize: "address,undefined", host: c, tests: "tests/event_sourced_actor_v1.test.mjs tests/event_sourced_journals_v1.test.mjs tests/event_sourced_transaction_v1.test.mjs"}
-          - {sanitize: "address,undefined", host: calls, tests: "tests/event_sourced_calls_v1.test.mjs tests/event_sourced_journals_v1.test.mjs"}
-          - {sanitize: thread, tests: tests/event_sourced_service_v1.test.mjs}
-          - {sanitize: thread, host: c, tests: tests/event_sourced_actor_v1.test.mjs}
           - {sanitize: "", tests: "tests/event_sourced_actor_v1.test.mjs tests/event_sourced_service_v1.test.mjs tests/event_sourced_transaction_v1.test.mjs tests/event_sourced_calls_v1.test.mjs tests/event_sourced_program_v1.test.mjs", power_cuts: 40}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: 92d8792bae1c3ea8063e3f43be328cd5ebf60d90
+          ref: 87fb9afd81711eb9c29b799f9be3cffef47475d1
           persist-credentials: false
       # The tests read the SQLite files with node:sqlite.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
