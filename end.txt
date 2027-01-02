@@ -1,0 +1,95 @@
++ sudo apt-get update -q
++ sudo apt-get install -qy clang libsqlite3-dev
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.5-fpm.service
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
++ '[' net = capi ']'
++ cd eventlog/net
++ cargo fmt --check
++ cargo clippy -q --locked --all-targets -- -D warnings
++ cargo test -q --locked -- --nocapture
+
+running 15 tests
+...............
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 5 tests
+i....
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 22.96s
+
+
+running 2 tests
+.{"frozen": 2, "killed": 3, "no majority": 3, "replaced": 1}; 14042 events, 14042 acknowledged, 0 unknown, 112 times replaced, 4 nodes copied history, at least 55 pieces
+.
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.44s
+
+
+running 3 tests
+...
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.53s
+
+
+running 10 tests
+..........
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.38s
+
+
+running 2 tests
+.{"frozen": 2, "killed": 4, "no majority": 3, "replaced": 1} {"cut off": 2, "frozen": 3, "killed": 5, "no majority": 1, "replaced": 1}; 34 transfers, 29 decisions told, 33 without an end, 13 programs vanished, others finished 14 and cancelled 14
+.
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.81s
+
+
+running 9 tests
+.........
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 33.66s
+
+
+running 2 tests
+..
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.36s
+
+
+running 8 tests
+...
+thread 'every_node_gets_a_new_certificate_while_a_tenant_writes' (13005) panicked at tests/reload.rs:306:13:
+assertion failed: answers(&mut open)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+--- node 1
+
+--- node 2
+
+--- node 3
+
+--- node 4
+
+--- node 5
+
+ 3/8
+every_node_gets_a_new_certificate_while_a_tenant_writes --- FAILED
+....
+failures:
+
+failures:
+    every_node_gets_a_new_certificate_while_a_tenant_writes
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.12s
+
+error: test failed, to rerun pass `--test reload`
