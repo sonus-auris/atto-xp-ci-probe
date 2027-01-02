@@ -1,0 +1,45 @@
+name: shared library 8ff6d4e436c06271675cc23c6599960d0d167dad
+on: { push: { branches: ['ci/library-**'] } }
+permissions: { contents: read }
+jobs:
+  guests:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { b: java, t: java, r: 'f8f438be04593b720675a8e25268887cfc78cfbb' }
+          - { b: graal, t: graal, r: 'cc07d5540e3e30d47513e46539b5f95845732a2f' }
+          - { b: net, t: net, r: '3caf7f5393b30c26b1f88026aa4fd491c7e8b948' }
+          - { b: cranelift, t: cranelift, r: 'c8a6d464bf4b8b1c53a8871a0fa405e931d1aa9e' }
+          - { b: llvm-nominal, t: llvm, r: 'main' }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-common-source, ref: 8ff6d4e436c06271675cc23c6599960d0d167dad, path: common, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: 'atto-lang/atto-source.${{ matrix.t }}', ref: '${{ matrix.r }}', path: s, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        if: matrix.b == 'cranelift'
+        with: { repository: atto-lang/atto-source.llvm, ref: 'main', path: native, persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        if: matrix.b == 'java' || matrix.b == 'graal'
+        with: { distribution: graalvm, java-version: '25' }
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        if: matrix.b == 'net'
+        with: { global-json-file: s/global.json }
+      - shell: bash
+        env: { B: '${{ matrix.b }}' }
+        run: |
+          set +e; w=$PWD; sudo apt-get update -qq; sudo apt-get install -y -qq libsqlite3-dev >/dev/null
+          case $B in
+            java|graal) cd s; for n in 1 2 3; do mvn -B -ntp -q -Dmaven.test.skip=true compile dependency:build-classpath -Dmdep.outputFile=target/cp 2>&1 | tail -5; [ -s target/cp ] && break; sleep 15; done; cd ..
+              printf '#!/bin/bash\nexec java --enable-native-access=ALL-UNNAMED -Dpolyglot.engine.WarnInterpreterOnly=false -cp "%s:%s" dev.oreslang.launcher.OresMain "$@"\n' "$w/s/target/classes" "$(cat s/target/cp)" > j.sh; c="bash $w/j.sh" ;;
+            net) dotnet build s/compiler/Ores.Net.Compiler -c Release -v q --nologo -o $RUNNER_TEMP/c | tail -2; dotnet build s/runtime/Ores.Net.Runtime.Http -c Release -v q --nologo -o $RUNNER_TEMP/r | tail -2; c="sh $w/s/scripts/compile-shared-program.sh $RUNNER_TEMP/c $RUNNER_TEMP/r" ;;
+            cranelift) (cd s && cargo build --locked --bin orescranelift 2>&1 | tail -1); export ATTO_RUNTIME_OBJECTS=$RUNNER_TEMP/objects; c="env ATTO_NATIVE_RUNTIME=$w/native/src/main/cpp/oreslang/runtime sh $w/s/scripts/compile-nominal-aot.sh $w/s/target/debug/orescranelift" ;;
+            llvm-nominal) (cd s && cargo build --release --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm 2>&1 | tail -1); c="env CC=clang ATTO_RUNTIME_OBJECTS=$RUNNER_TEMP/objects sh $w/s/scripts/compile-nominal-aot.sh $w/s/nominal-compiler/target/release/atto-llvm" ;;
+          esac
+          cd common; cargo build --release --locked --manifest-path tools/atto-guests/Cargo.toml --target-dir ../guests 2>&1 | tail -1; g=../guests/release/atto-guests
+          b=$B; grep -q "^llvm-nominal" contracts/stdlib-guests-v1/backends.tsv || { [ $B = llvm-nominal ] && b=cranelift; }
+          $g run --backend $b --compiler "$c" --revision 0000000000 --jobs 4 --timeout 200 --out ../r.tsv | tail -25 | cut -c1-240
+          $g gate --baseline contracts/stdlib-guests-v1/results/$B.tsv --results ../r.tsv 2>&1 | sed 's/^/LIBRARY /'; exit ${PIPESTATUS[0]}
