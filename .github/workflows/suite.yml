@@ -10,7 +10,7 @@ jobs:
         crate: [wasm, attoassembly, frontend/nominal_shared]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: 93495f1b2fb71527e656502a76cd3dd69fd63b3d}
+        with: {repository: atto-lang/atto-source.rs, ref: 67f92bf00418e1b0574bb9faba05c68934e19a88}
       - uses: actions/checkout@v4
         with: {repository: atto-lang/atto-source.llvm, ref: 12b14da398b55899195ad69adf45e147464525a4, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
       - uses: actions/setup-node@v4
@@ -29,7 +29,7 @@ jobs:
           exit $rc
   ownership:
     uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
-    with: {compilers: '["rs-nominal"]', ref: 93495f1b2fb71527e656502a76cd3dd69fd63b3d, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
+    with: {compilers: '["rs-nominal"]', ref: 67f92bf00418e1b0574bb9faba05c68934e19a88, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
   llvm-ownership:
     uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
     with: {compilers: '["llvm-actors"]', ref: 76c4aef799c8461e2262d2eb27fda3c1738e5036, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
