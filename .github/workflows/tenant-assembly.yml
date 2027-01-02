@@ -1,21 +1,23 @@
-name: std.fs on Java
+name: std.fs in native Java executables
 on:
   push:
-    branches: ['ci/java-files']
+    branches: ['ci/java-native-files']
 permissions:
   contents: read
 jobs:
-  files:
+  native:
     strategy:
       fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]
+      matrix: {runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.java, ref: fd689488090f3380aff3adaff2754ec92c9b94d8, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.java, ref: 044842001b6ad7d70df43fdd33e0aea9e7b33946, persist-credentials: false}
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
-      - name: File tests
-        run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,TypedCatchTest,ResultVoidSemanticsTest' -Dsurefire.failIfNoSpecifiedTests=false test
+      - run: mvn -B -ntp -Pnative-aot -DskipTests package
+      - run: ./target/ores-aot --mode=aot examples/together.ores
+      - if: success() || failure()
+        run: |
+          mvn -B -ntp -Dtest=SharedFileProgramsTest -Datto.files.image=target/ores-aot test || { sed -n '/<failure/,/<.failure/p' target/surefire-reports/TEST-*SharedFileProgramsTest.xml | grep -v "^.at " | head -150; exit 1; }
