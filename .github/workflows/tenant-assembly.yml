@@ -1,7 +1,7 @@
 name: Waiting receives in tenants (trial)
 on:
   push:
-    branches: ['ci/tenant-await']
+    branches: ['ci/tenant-names']
 permissions:
   contents: read
 jobs:
