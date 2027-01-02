@@ -1,6 +1,6 @@
 name: suite
 on: push
-env: {SHA: eb6bee2314cf389bf636b50316a447fe80b255e2}
+env: {SHA: 926b6b08f9ef26b7cdfef9c2ccd4a349858bd035}
 jobs:
   focus:
     runs-on: ubuntu-24.04
@@ -8,10 +8,10 @@ jobs:
     strategy: {fail-fast: false, matrix: {mode: [change, no-constructor-check]}}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.java, ref: eb6bee2314cf389bf636b50316a447fe80b255e2, fetch-depth: 0}
+        with: {repository: atto-lang/atto-source.java, ref: 926b6b08f9ef26b7cdfef9c2ccd4a349858bd035, fetch-depth: 0}
       - run: |
           export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
-          [ ${{ matrix.mode }} = change ] || git checkout -q eb6bee2314cf389bf636b50316a447fe80b255e2^ -- src/main/java/dev/oreslang/runtime/CapabilityChecker.java
+          [ ${{ matrix.mode }} = change ] || git checkout -q 926b6b08f9ef26b7cdfef9c2ccd4a349858bd035^ -- src/main/java/dev/oreslang/runtime/CapabilityChecker.java
           mvn -B -ntp -q test -Dtest='ActorFileClassesTest,ObjectMailGuestTest,ActorMailTypeContractTest,ActorDeclarationLexicalBoundaryTest,AttoActorMigrationBlockTest,ActorHierarchyAdmissionTest,EnumActorsGuestTest,ActorFunctionsAndFinallyTest,CapabilityChecker*' -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | grep -a -v '^\s*at ' | tail -150
           exit ${PIPESTATUS[0]}
   suite:
@@ -20,7 +20,7 @@ jobs:
     strategy: {fail-fast: false, matrix: {part: [0,1,2,3,4,5,6,7,8,9]}}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.java, ref: eb6bee2314cf389bf636b50316a447fe80b255e2, fetch-depth: 0}
+        with: {repository: atto-lang/atto-source.java, ref: 926b6b08f9ef26b7cdfef9c2ccd4a349858bd035, fetch-depth: 0}
       - run: |
           export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
           mvn -B -ntp -q test-compile
