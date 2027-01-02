@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.llvm
-          ref: afcc514e2d1f88c9d3ece9f451fbe31274bd3c1d
+          ref: a1cb7e21ccc646b278b09305a87f48d14a5cb395
           persist-credentials: false
       # The tests read the SQLite files with node:sqlite.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
