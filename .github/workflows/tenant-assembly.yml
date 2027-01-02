@@ -1,7 +1,7 @@
-name: std.fs on Java
+name: std.fs on Graal
 on:
   push:
-    branches: ['ci/java-files']
+    branches: ['ci/graal-files']
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.java, ref: 1ee7c72b174b7793f2f0ad01777dc169fc40cd07, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.graal, ref: f18d6df16cdace14ad392e4b9641104bf0e0ee14, persist-credentials: false}
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
       - name: File tests
@@ -23,15 +23,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [branch]
+        side: [branch, main]
         part: [0, 1, 2, 3, 4, 5]
         include:
-          - {side: branch, ref: 1ee7c72b174b7793f2f0ad01777dc169fc40cd07}
+          - {side: branch, ref: f18d6df16cdace14ad392e4b9641104bf0e0ee14}
+          - {side: main, ref: 5ffb1c0c8c24a0d0759f27b9507c0632c78c1526}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.java, ref: '${{ matrix.ref }}', persist-credentials: false}
+        with: {repository: atto-lang/atto-source.graal, ref: '${{ matrix.ref }}', persist-credentials: false}
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
       - name: Part ${{ matrix.part }} of the suite
