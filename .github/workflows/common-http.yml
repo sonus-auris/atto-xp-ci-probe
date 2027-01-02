@@ -1,0 +1,24 @@
+name: Library PR with std.http
+on:
+  push:
+    branches: ['ci/common-http']
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-common-source, ref: 5c8a2f7582002bf5c38d113c62258404dbab060c, persist-credentials: false, fetch-depth: 0}
+      - run: |
+          set -euxo pipefail
+          for t in stdlib_profiles stdlib_ownership_spelling virtual_members; do rustc --edition=2021 --test -D warnings tests/$t.rs -o /tmp/$t; /tmp/$t; done
+          for T in tools/atto-stdlib/Cargo.toml tools/atto-guests/Cargo.toml; do
+            cargo fmt --manifest-path "$T" --check
+            cargo clippy --locked --manifest-path "$T" --all-targets -- -D warnings
+            cargo test --locked --manifest-path "$T"
+          done
+          cargo run --locked --manifest-path tools/atto-guests/Cargo.toml -- coverage --min 176
+          node --test tests/library-layers.test.mjs
+          node src/library-layers.mjs . > /dev/null
