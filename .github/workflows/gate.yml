@@ -20,7 +20,7 @@ jobs:
       - name: Test
         run: |
           cd src; (cd target/test-classes; find . -name '*Test.class' | sed 's#^\./##; s#\.class$#.java#' | LC_ALL=C sort) | awk 'NR % 4 == ${{ matrix.part }}' > ../list; wc -l ../list
-          timeout 3900 mvn -B -ntp -o surefire:test -Dsurefire.includesFile=$PWD/../list -DforkCount=3 -DreuseForks=true -Dmaven.test.failure.ignore=true -DfailIfNoTests=false > ../log.txt 2>&1 || echo "mvn exit $?"
+          timeout 3900 mvn -B -ntp surefire:test -Dsurefire.includesFile=$PWD/../list -DforkCount=3 -DreuseForks=true -Dmaven.test.failure.ignore=true -DfailIfNoTests=false > ../log.txt 2>&1 || echo "mvn exit $?"
           tail -5 ../log.txt | cut -c1-300
           cat > ../r.mjs <<'Z'
           import fs from "node:fs"; let n = 0, s = 0; const d = "target/surefire-reports/", bad = [];
