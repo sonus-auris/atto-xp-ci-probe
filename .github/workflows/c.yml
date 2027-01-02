@@ -1,0 +1,18 @@
+name: SharedTaskProgramsTest repeated
+on: { push: { branches: ['ci/class-**'] } }
+permissions: { contents: read }
+jobs:
+  class:
+    strategy: { fail-fast: false, matrix: { sha: ["2b7a1695ae0f40df68783b22625a3b1b6ac6a425","b14a79192a405f6bddbdb7befd54a5d4f67a01be"] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.graal, ref: '${{ matrix.sha }}', persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with: { distribution: graalvm, java-version: '25' }
+      - shell: bash
+        run: |
+          set +e
+          for n in 1 2 3; do mvn -B -ntp -q test-compile 2>&1 | tail -5 && break; sleep 15; done
+          for n in $(seq 5); do mvn -B -ntp -Dstyle.color=never -Dmaven.test.failure.ignore=true -Dtest=SharedTaskProgramsTest surefire:test > log 2>&1; echo "TIME $n $(grep -E '^.{0,8}Tests run:' log | tail -1)"; grep -E '^\[ERROR\]  ?[A-Z].*(:|»)' log | head -5; done
