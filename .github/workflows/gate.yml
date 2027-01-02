@@ -2,11 +2,11 @@
 name: cranelift 1385 and llvm 2999
 on: { push: { branches: ['core-fnval-*'] } }
 permissions: { contents: read }
-env: { CL: dff9f191f414815afc901369623fbd7d3deb9d71, LL: d524f59a1b7342b3a70be50bccce76e44ab1f62a, CF: c255d6a150e07c892bf069d1525f541a85befb59, BC: f6092fb09329f3c785472b023281aabe2b4d8dea }
+env: { CL: dff9f191f414815afc901369623fbd7d3deb9d71, LL: 2ff651471dc94f9ed80763c67b6bdb13174cb678, CF: c255d6a150e07c892bf069d1525f541a85befb59, BC: f6092fb09329f3c785472b023281aabe2b4d8dea }
 defaults: { run: { shell: bash } }
 jobs:
-  cranelift:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm] } }
+  llvm:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm], part: [rust, programs, sanitize, exceptions, ownership] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -17,36 +17,37 @@ jobs:
           get() { git init -q "$1"; git -C "$1" fetch -q --depth=1 "https://github.com/atto-lang/$2.git" "$3"; git -C "$1" checkout -q FETCH_HEAD; test "$(git -C "$1" rev-parse HEAD)" = "$3"; echo "$2 $3"; }
           get cl atto-source.cranelift $CL; get ll atto-source.llvm $LL; get cf atto-platform-conformance $CF; get bc atto-borrow-checker.rs $BC
           sudo apt-get update -qq; sudo apt-get install -y -qq clang libsqlite3-dev zlib1g-dev
-      - name: Clippy
-        if: ${{ !cancelled() }}
-        run: cd cl && cargo clippy --locked --all-targets -- -D warnings
-      - name: Every test
-        if: ${{ !cancelled() }}
-        run: cd cl && set -o pipefail && cargo test --locked --no-fail-fast 2>&1 | tee ../t.txt | grep -E "FAILED|panicked|^error" || true; awk '/^test result/{p+=$4;f+=$6;i+=$8;n++} END{print "TOTAL",p,"passed",f,"failed",i,"ignored",n,"programs"; exit !(n>200 && f==0)}' ../t.txt
-  cranelift-native:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm], sanitize: ['0', '1'] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    env: { SANITIZE: '${{ matrix.sanitize }}' }
-    steps:
-      - *get
-      - name: Runtime that Cranelift pins
+      - name: Build
+        run: cd ll && rustup toolchain install 1.97.0 --profile minimal --no-self-update && cargo +1.97.0 build --locked --manifest-path nominal-compiler/Cargo.toml --bins
+      - name: Rust tests
+        if: matrix.part == 'rust'
         run: |
-          r=$(grep -m1 -oE 'RUNTIME_COMMIT: [0-9a-f]{40}' cl/.github/workflows/nominal-native-guests.yml | cut -d' ' -f2); echo "$r"
-          git init -q rt; git -C rt fetch -q --depth=1 https://github.com/atto-lang/atto-source.llvm.git $r; git -C rt checkout -q FETCH_HEAD
-          cd cl && cargo build --locked --bins
+          cd ll; cargo +1.97.0 test --locked --no-fail-fast --manifest-path frontend/nominal_shared/Cargo.toml > ../a.txt 2>&1 || true
+          cargo +1.97.0 test --locked --no-fail-fast --manifest-path nominal-compiler/Cargo.toml > ../b.txt 2>&1 || true
+          grep -hE "FAILED|panicked|^error" -A3 ../a.txt ../b.txt | head -150 || true
+          for f in ../a.txt ../b.txt; do awk '/^test result/{p+=$4;f+=$6;i+=$8;n++} END{print "TOTAL",p,"passed",f,"failed",i,"ignored",n,"programs"; exit !(n>0 && f==0)}' $f || bad=1; done; exit ${bad:-0}
       - name: Programs
-        if: ${{ !cancelled() }}
-        run: cd cl && ATTO_LLVM_ROOT=$PWD/../rt scripts/test-native-programs.sh target/debug/attoc-cranelift $RUNNER_TEMP/p tasks-v1 actor-pools-v1 actor-tasks-v1 enum-actors-v1 protocol-actors-v1 task-scope-v1 expect-v1 unwrap-v1 if-forms-v1 files-v1
-      - name: Conformance suites for function values
-        if: ${{ !cancelled() }}
+        if: matrix.part == 'programs' || matrix.part == 'sanitize'
+        env: { SANITIZE: "${{ matrix.part == 'sanitize' && '1' || '0' }}" }
+        run: cd ll && scripts/test-native-programs.sh nominal-compiler/target/debug/atto-llvm $RUNNER_TEMP/p tasks-v1 actor-pools-v1 actor-tasks-v1 enum-actors-v1 protocol-actors-v1 task-scope-v1 expect-v1 contracts-v1 taken-mail-v1 susp-function-values-v1 lambda-variables-v1 unwrap-v1 if-forms-v1
+      - name: Exception programs and the conformance suites
+        if: matrix.part == 'exceptions'
         run: |
           cat > run.sh <<'X'
           #!/bin/bash
           w=$(mktemp -d); trap "rm -rf $w" EXIT; sed "s/^pub fnc main()/pub susp fnc main()/" "$1" > $w/p.atto; set -- $w/p.atto
-          $W/cl/target/debug/orescranelift emit-hosted-nominal-object-v1 "$1" > $w/g.o || exit 1
-          ATTO_RUNTIME_OBJECTS=$W/rto $W/rt/scripts/build-native-source-cli.sh $w/g.o $w > $w/link 2>&1 || { tail -5 $w/link >&2; exit 125; }
+          $W/ll/nominal-compiler/target/debug/atto-llvm --emit-nominal-llvm-v1 "$1" -o $w/g.ll >&2 || exit 1
+          clang -O1 -fPIC -Wno-override-module -c $w/g.ll -o $w/g.o >&2 && ATTO_RUNTIME_OBJECTS=$W/rto $W/ll/scripts/build-native-source-cli.sh $w/g.o $w > $w/link 2>&1 || { tail -5 $w/link >&2; exit 125; }
           $w/native-cli --carriers 4 --
           X
           chmod +x run.sh; export W=$PWD; bad=0
-          for s in lambda-variables-v1 susp-function-values-v1; do node cf/bin/std-async-composition-v1.mjs --backend cranelift --suite $s -- $PWD/run.sh > o.txt || bad=1; tail -1 o.txt; grep '"FAIL"' o.txt | cut -c1-600 || true; done; exit $bad
+          for s in lambda-variables-v1 susp-function-values-v1; do node cf/bin/std-async-composition-v1.mjs --backend llvm --suite $s -- $PWD/run.sh > o.txt || bad=1; tail -1 o.txt; grep '"FAIL"' o.txt | cut -c1-600 || true; done
+          n=0; for f in cl/tests/fixtures/exception-control-v1/{pass,reject}/*.atto; do
+            n=$((n+1)); r=0; ./run.sh $f > o.txt 2> e.txt || r=$?
+            case $f in
+            */reject/*) want=$(sed -n 's,^// reject: *,,p' $f | head -1); { [ $r = 1 ] && grep -qF -- "$want" e.txt; } || { bad=1; echo "BAD $f want [$want] exit $r: $(head -c 300 e.txt)"; } ;;
+            *) want=$(sed -n 's,^// exit: *,,p' $f); { [ "$(sed -n 's,^// out: *,,p' $f)" = "$(cat o.txt)" ] && { [ "${want:-any}" = any ] || [ $r = "$want" ]; }; } || { bad=1; echo "BAD $f exit $r want $want: $(head -c 300 e.txt)"; diff <(sed -n 's,^// out: *,,p' $f) o.txt | head -5; } ;;
+            esac; done; echo "$n exception programs"; exit $bad
+      - name: Ownership programs
+        if: matrix.part == 'ownership'
+        run: TOOL=$PWD/ll/nominal-compiler/target/debug/atto-llvm bc/conformance/ownership-programs-v1/run.sh llvm-actors $PWD/ll $PWD/own --random 1 1000 2>&1 | tail -40; exit ${PIPESTATUS[0]}
