@@ -1,21 +1,20 @@
-name: claude-bc-net
-on: { push: { branches: ["mirror/claude-bc-net"] } }
+name: claude-java-probe
+on: { push: { branches: ["mirror/claude-java-probe"] } }
 permissions: { contents: read }
 jobs:
-  main:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@71d9915eb3cca7948beb3c14a9c6614dc2618ea9
-    with: { compilers: '["rs", "rs-nominal", "llvm-actors", "java", "cranelift"]', ref: main, checker-ref: 71d9915eb3cca7948beb3c14a9c6614dc2618ea9 }
-  net:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@71d9915eb3cca7948beb3c14a9c6614dc2618ea9
-    with: { compilers: '["net"]', ref: main, checker-ref: 71d9915eb3cca7948beb3c14a9c6614dc2618ea9 }
-  llvm:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@71d9915eb3cca7948beb3c14a9c6614dc2618ea9
-    with: { compilers: '["llvm"]', ref: 2b46f3ebf800b670d91647fd7db944b7031bc0a5, checker-ref: 71d9915eb3cca7948beb3c14a9c6614dc2618ea9 }
-  tests:
+  probe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { repo: [java, graal] } }
     steps:
       - run: |
-          git clone -q https://github.com/atto-lang/atto-borrow-checker.rs.git src && cd src && git checkout -q --detach 71d9915eb3cca7948beb3c14a9c6614dc2618ea9
-          cargo test --release --all-targets --locked --no-fail-fast > ../log 2>&1 || rc=1
-          grep -E "^test .*FAILED$" ../log || true; grep -E "^test result" ../log | awk '{p+=$4;f+=$6} END {print "TOTAL passed",p,"failed",f}'; exit ${rc:-0}
+          export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
+          git clone -q --depth 1 https://github.com/atto-lang/atto-borrow-checker.rs.git ck; git clone -q --depth 1 https://github.com/atto-lang/atto-source.${{ matrix.repo }}.git src; git -C src log -1 --oneline
+          (cd ck && cargo build -q --release --locked --bin atto-borrow-conform)
+          # The programs as Cranelift gets them, so with an actor and a class in one file.
+          ck/target/release/atto-borrow-conform render-programs ck/conformance/ownership-programs-v1/programs.json cranelift out
+          cd src && mvn -q -DskipTests compile 2>&1 | tail -3
+          mkdir ../pick; for f in $(grep -l 'sink\.send\|mail\.value' ../out/*.atto); do cp $f ../pick/; done; ls ../pick | wc -l
+          cat $(ls ../pick/*.atto | head -1); cat $(grep -l 'mail.value' ../pick/*.atto | head -1)
+          java -cp target/classes dev.oreslang.types.BorrowReportCli --emit-borrow-report ../pick/*.atto --out ../r.jsonl --compiler-git-sha $(git rev-parse HEAD) || true
+          cut -c1-500 ../r.jsonl
