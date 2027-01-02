@@ -1,44 +1,31 @@
-name: Shared library guests on Graal and Java
+name: Cranelift 0.137.5
 on:
   push:
-    branches: ['ci/library-guests']
+    branches: ['ci/cranelift-update']
 permissions:
   contents: read
 jobs:
-  guests:
+  suite:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {backend: graal, ref: 4e1323ba94ad08ee3636befd8322aa710cdb18f7}
-          - {backend: java, ref: 14b02ce739ec51c9b7d4edef1f361dee76a34fb0}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+          - {runner: ubuntu-24.04, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
+          - {runner: ubuntu-24.04-arm, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
+          - {runner: macos-26, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
+          - {runner: ubuntu-24.04, ref: 75d24e00eda6411ac9cb906b6b94546feaed9def, side: main}
+          - {runner: ubuntu-24.04-arm, ref: 75d24e00eda6411ac9cb906b6b94546feaed9def, side: main}
+    name: ${{ matrix.side }} (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: 'atto-lang/atto-source.${{ matrix.backend }}', ref: '${{ matrix.ref }}', path: compiler, persist-credentials: false}
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-common-source, ref: b6aa9db4900e800fbe1db551f68eef0b3dfb0ef0, path: common, persist-credentials: false}
-      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
-        with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
-      - working-directory: compiler
-        run: |
-          mvn -B -ntp -Dmaven.test.skip=true compile dependency:build-classpath -Dmdep.outputFile=target/cp
-          printf '#!/bin/sh\nexec java --enable-native-access=ALL-UNNAMED -Dpolyglot.engine.WarnInterpreterOnly=false -Djava.library.path=%s/target/native -cp "%s/target/classes:%s" dev.oreslang.launcher.OresMain "$@"\n' "$PWD" "$PWD" "$(cat target/cp)" > ../atto; chmod +x ../atto
-      - name: The file test
-        if: success() || failure()
-        working-directory: common
-        run: |
-          cargo build -q --release --locked --manifest-path tools/atto-guests/Cargo.toml
-          for library in staged built-in; do
-            tools/atto-guests/target/release/atto-guests run --backend ${{ matrix.backend }} --compiler "$PWD/../atto" --revision ${{ matrix.ref }} --library $library --unit std/fs --out fs-$library.tsv; cat fs-$library.tsv
-            grep -P '^std/fs\tpass' fs-$library.tsv
-          done
-      - name: Every unit
-        if: success() || failure()
-        working-directory: common
-        run: |
-          R=contracts/stdlib-guests-v1/results/${{ matrix.backend }}.tsv; cp $R before.tsv
-          tools/atto-guests/target/release/atto-guests run --backend ${{ matrix.backend }} --compiler "$PWD/../atto" --revision ${{ matrix.ref }} --out after.tsv
-          echo "::group::results"; cat after.tsv; echo "::endgroup::"
-          tools/atto-guests/target/release/atto-guests gate --baseline before.tsv --results after.tsv
+        with: {repository: atto-lang/atto-source.cranelift, ref: '${{ matrix.ref }}', persist-credentials: false}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: |
+          cargo metadata --locked --format-version 1 > /dev/null
+          for t in scripts/test_lock_policy*.py; do python3 "$t" || exit 1; done
+      - if: success() || failure()
+        run: cargo test --locked --all-targets --no-fail-fast 2>&1
+      - if: success() || failure()
+        run: cargo clippy --locked --all-targets -- -D warnings 2>&1 | tail -30
