@@ -1,36 +1,20 @@
-name: claude-redis
-on: { push: { branches: ["mirror/claude-redis"] } }
-permissions:
-  contents: read
-
+name: suite
+on: push
 jobs:
-  server:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
+  node:
+    runs-on: ubuntu-latest
+    strategy: {fail-fast: false, matrix: {shard: [1,2,3,4,5,6]}}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: atto-lang/atto-redis-clone.atto
-          ref: e8206b6899386c519419ea7c2d06b0c3e43d263d
-          path: redis
-          persist-credentials: false
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          repository: atto-lang/atto-source.java
-          ref: main
-          path: compiler
-          persist-credentials: false
-      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
-        with: { version: '25.3', java-version: '25', distribution: graalvm }
-      - name: Build the compiler
-        working-directory: compiler
-        run: |
-          git log -1 --oneline
-          # A second try, because downloads can fail.
-          mvn -B -ntp -q test-compile || mvn -B -ntp -q test-compile
-      - name: Run the server and the guests
-        run: redis/ci/atto-server.sh compiler
-      - name: A broken guest must fail
-        run: |
-          cd redis; sed -i 's/"answer", 41/"answer", 40/' src/redis_kv_smoke.atto; git diff --quiet && exit 9
-          rc=0; ci/atto-server.sh ../compiler || rc=$?; echo "BROKEN_GUEST rc=$rc"; [ $rc = 1 ]
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-spec, ref: 25f0b3c78bcad59e92686f094cae59ca5572ed3d, fetch-depth: 0}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: node --test --test-shard=${{ matrix.shard }}/6 tests/*.test.mjs
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-spec, ref: 25f0b3c78bcad59e92686f094cae59ca5572ed3d}
+      - run: cargo test --locked --offline --manifest-path tools/spec-lint/Cargo.toml
+      - run: cargo run --locked --offline --quiet --manifest-path tools/spec-lint/Cargo.toml -- .
+      - run: node tools/validate_ownership_lifetimes.mjs && node --test tools/ownership_registry_negative.test.mjs
