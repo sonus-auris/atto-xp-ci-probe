@@ -1,0 +1,77 @@
++ sudo apt-get update -q
++ sudo apt-get install -qy clang libsqlite3-dev
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.5-fpm.service
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
++ '[' root = capi ']'
++ cd eventlog/.
++ cargo fmt --check
++ cargo clippy -q --locked --all-targets -- -D warnings
++ cargo test -q --locked -- --nocapture
+
+running 8 tests
+........
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+
+running 6 tests
+......
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.13s
+
+
+running 18 tests
+..................
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+
+
+running 2 tests
+..
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+
+running 5 tests
+.....
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.05s
+
+
+running 12 tests
+...20 kills, 102 decisions told, 103 transfers, found when starting again: {"Cancelled": 9, "Committed": 6}
+.{"an old message": 60, "cancelled": 121, "committed": 34, "done": 108, "found a cancel": 50, "found a commit": 10, "new owner": 85, "vanished": 81}
+.....enough money: true, all agree: false, 19 states, {"None": 1, "Some(Cancelled)": 18}
+.enough money: false, all agree: true, 58 states, {"None": 1, "Some(Cancelled)": 57}
+.enough money: true, all agree: true, 88 states, {"None": 1, "Some(Cancelled)": 50, "Some(Committed)": 37}
+.
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.22s
+
+
+running 13 tests
+.............
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+
+
+running 12 tests
+..........20 kills, 137 acknowledged transfers, 0 stored without a reply, 41 refused
+..
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
