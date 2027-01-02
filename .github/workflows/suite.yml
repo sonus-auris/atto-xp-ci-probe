@@ -1,0 +1,54 @@
+name: cranelift suite
+on: { push: { branches: ['ci/cl-suite-**'] } }
+permissions: { contents: read }
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: 34d72b829636463f7309b43c74083626be02a14f, persist-credentials: false }
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets 2>&1 | grep -E '^(warning|error)' -A4 | tail -40; test ${PIPESTATUS[0]} = 0
+  native-programs:
+    strategy: { fail-fast: false, matrix: { job: [guests, threads, actors, retirement, live-upgrades] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: 34d72b829636463f7309b43c74083626be02a14f, persist-credentials: false }
+      - shell: bash
+        env: { SANITIZE: '0', JOB: '${{ matrix.job }}' }
+        run: |
+          ruby -ryaml -e 'j=YAML.load_file(".github/workflows/nominal-native-guests.yml")["jobs"][ENV["JOB"]]; s=j["steps"].last; (s["env"]||{}).each{|k,v| puts "export #{k}=\"#{v}\"" unless v.to_s.include?("{{")}; puts s["run"].gsub(/\$\{\{ matrix.sanitize \}\}/, ENV["JOB"]=="actors" ? "" : "0")' > /tmp/job.sh
+          bash /tmp/job.sh
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: 34d72b829636463f7309b43c74083626be02a14f, persist-credentials: false }
+      - shell: bash
+        run: |
+          W=.github/workflows/nominal-native-guests.yml; COMMON=$(sed -n 's/.*COMMON_COMMIT: *//p' $W | tail -1); RT=$(sed -n 's/.*RUNTIME_COMMIT: *//p' $W | tail -1)
+          get() { git init -q ../$1; git -C ../$1 fetch -q --depth=1 https://github.com/atto-lang/$2.git $3; git -C ../$1 checkout -q FETCH_HEAD; }
+          get common atto-common-source $COMMON; get native atto-source.llvm $RT
+          cargo build --locked --bin orescranelift
+          compiler="env ATTO_NATIVE_RUNTIME=$(cd ../native && pwd)/src/main/cpp/oreslang/runtime sh $PWD/scripts/compile-nominal-aot.sh $PWD/target/debug/orescranelift"
+          cd ../common; cargo build --release --locked --manifest-path tools/atto-guests/Cargo.toml --target-dir ../guests; g=../guests/release/atto-guests
+          $g run --backend cranelift --compiler "$compiler" --revision 34d72b8296 --jobs 4 --timeout 120 --out ../cl.tsv | tail -5
+          $g gate --baseline contracts/stdlib-guests-v1/results/cranelift.tsv --results ../cl.tsv | sed 's/^/LIBRARY /'; test ${PIPESTATUS[0]} = 0
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: 34d72b829636463f7309b43c74083626be02a14f, persist-credentials: false }
+      - shell: bash
+        run: |
+          set +e -uo pipefail
+          git clone -q --depth 1 https://github.com/atto-lang/atto-source.llvm ../llvm; export ATTO_NATIVE_RUNTIME=$(cd ../llvm && pwd)/src/main/cpp/oreslang/runtime
+          CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0 cargo test --locked --no-run --message-format=json 2> build.err | jq -r 'select(.executable != null and .profile.test) | .executable' | sort -u > bins
+          echo "BINARIES $(wc -l < bins)"; grep -E '^error' -A8 build.err | head -40; [ -s bins ] || exit 1
+          bad=0; for b in $(awk 'NR % 6 == ${{ matrix.part }}' bins); do CARGO_MANIFEST_DIR=$PWD CARGO_TARGET_TMPDIR=$PWD/target/tmp timeout 1500 $b > log 2>&1; r=$?; n=$(basename $b | sed 's/-[0-9a-f]*$//'); grep -E '^test result:' log | sed "s/^/ROW $n rc=$r /"; if [ $r != 0 ]; then bad=1; grep -E '^test .* FAILED|^    [a-z].*' log | sort -u | head -20 | sed "s/^/FAILED $n /"; grep -E -A6 'panicked at' log | head -60 | cut -c1-400; fi; done; exit $bad
