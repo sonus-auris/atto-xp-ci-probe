@@ -1,0 +1,41 @@
+name: LLVM compiler and native execution
+
+on: { push: { branches: ["core-llvm-refuse-a38092e6"] } }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llvm-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'merge_group' }}
+
+jobs:
+  nominal-compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: a38092e68dd5ac1f9e2ddee0c55c948f995bd98b
+          persist-credentials: false
+          repository: atto-lang/atto-source.llvm
+      - name: Check the files copied from the Cranelift compiler
+        if: ${{ !cancelled() }}
+        run: |
+          python3 frontend/nominal_shared/tools/check_upstream_delta.py
+          python3 tests/test_nominal_upstream_delta.py
+      - name: Install Rust and Clang
+        run: |
+          rustup toolchain install 1.97.0 --profile minimal --no-self-update
+          sudo apt-get update && sudo apt-get install -y clang libsqlite3-dev zlib1g-dev
+      - name: Test the shared nominal frontend
+        if: ${{ !cancelled() }}
+        run: cargo +1.97.0 test --locked --manifest-path frontend/nominal_shared/Cargo.toml
+      - name: Build and test the nominal compiler
+        if: ${{ !cancelled() }}
+        run: |
+          cargo +1.97.0 build --locked --manifest-path nominal-compiler/Cargo.toml --bins
+          cargo +1.97.0 test --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm --test nominal_inverted --test nominal_function_values --test nominal_held_calls --test nominal_failed_unwrap --test nominal_arrow_borrows --test nominal_actor_sites --test nominal_index --test nominal_counters --test shared_library_imports
+      - name: Run compiled HTTP guests against resetting and stalled clients
+        if: ${{ !cancelled() }}
+        run: python3 tests/native_http_client_faults.py nominal-compiler/target/debug/atto-llvm
