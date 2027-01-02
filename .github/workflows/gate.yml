@@ -1,0 +1,15 @@
+name: rustfour
+on: push
+permissions: {contents: read}
+jobs:
+  four:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy: {fail-fast: false, matrix: {ref: [a242992f3, 2a2e0e402e10f7b71e9ae66f7cdaf9e655b4af01]}}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.llvm, ref: 2a2e0e402e10f7b71e9ae66f7cdaf9e655b4af01, fetch-depth: 0, persist-credentials: false}
+      - run: |
+          git checkout -q ${{ matrix.ref }}
+          sudo apt-get update -qq; sudo apt-get install -y -qq clang libsqlite3-dev
+          cargo test --locked --no-fail-fast --manifest-path nominal-compiler/Cargo.toml --test nominal_aliases_and_tuples --test nominal_declaration_imports --test nominal_function_values --test nominal_generics 2>&1 | grep -vE '^(   Compiling|  Downloaded)' | tail -150
