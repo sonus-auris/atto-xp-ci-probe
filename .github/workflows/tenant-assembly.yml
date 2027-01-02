@@ -1,23 +1,34 @@
-name: std.fs in native Java executables
+name: Standard input in native Java executables
 on:
   push:
-    branches: ['ci/java-native-files']
+    branches: ['ci/java-native-stdin']
 permissions:
   contents: read
 jobs:
   native:
     strategy:
       fail-fast: false
-      matrix: {runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]}
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, ref: 661bdb62ab60b1e059012e37a5ca13c468452a57, fix: without}
+          - {runner: ubuntu-24.04, ref: 65b01cad2c5367fcec21834f4eacbf8881c10fba, fix: with}
+          - {runner: ubuntu-24.04-arm, ref: 65b01cad2c5367fcec21834f4eacbf8881c10fba, fix: with}
+          - {runner: macos-26, ref: 65b01cad2c5367fcec21834f4eacbf8881c10fba, fix: with}
+    name: ${{ matrix.runner }} ${{ matrix.fix }} the fix
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.java, ref: b5cfffd04df776a6099cba15e176faa4771defaf, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.java, ref: '${{ matrix.ref }}', persist-credentials: false}
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
       - run: mvn -B -ntp -Pnative-aot -DskipTests package
-      - run: ./target/ores-aot --mode=aot examples/together.ores
+      - name: Read a pipe
+        run: |
+          code=0
+          { sleep 1; echo; sleep 1; printf 'café'; } | ./target/ores-aot --mode=aot src/test/resources/oreslang/stdin-pipe.atto || code=$?
+          echo "stdin exit $code"
+          test "$code" = 42
       - if: success() || failure()
         run: |
           mvn -B -ntp -Dtest=SharedFileProgramsTest -Datto.files.image=target/ores-aot test || { sed -n '/<failure/,/<.failure/p' target/surefire-reports/TEST-*SharedFileProgramsTest.xml | grep -v "^.at " | head -150; exit 1; }
