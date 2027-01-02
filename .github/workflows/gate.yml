@@ -1,0 +1,48 @@
+name: step undo programs 488da94a
+on: push
+permissions: {contents: read}
+jobs:
+  net:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.net, ref: 931fb49aace1d592000b3ef02a249a5afa267635, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-platform-conformance, ref: 488da94a49c1b70f64e61172a2fedea677540a9b, persist-credentials: false, path: conf}
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with: {global-json-file: global.json}
+      - run: |
+          set -euo pipefail
+          dotnet build compiler/Ores.Net.Compiler -c Release -v q --nologo -o "$RUNNER_TEMP/compiler" 2>&1 | tail -3
+          dotnet build runtime/Ores.Net.Runtime.Http -c Release -v q --nologo -o "$RUNNER_TEMP/runtime" 2>&1 | tail -3
+          node conf/fixtures/actor-heap-v1/run.mjs --rounds 3 dotnet.mjs "$PWD" "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/runtime"
+  llvm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.llvm, ref: dd58f71bd6cf221dc451f5afe95013ec8ad199fc, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-platform-conformance, ref: 488da94a49c1b70f64e61172a2fedea677540a9b, persist-credentials: false, path: conf}
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq; sudo apt-get install -y -qq clang libsqlite3-dev
+          cargo build --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm
+          node conf/fixtures/actor-heap-v1/run.mjs --rounds 3 native.mjs llvm nominal-compiler/target/debug/atto-llvm "$PWD"
+  java:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.java, ref: cf6cb7f0dd455a33c6961ffd23a8db493f788fdf, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-platform-conformance, ref: 488da94a49c1b70f64e61172a2fedea677540a9b, persist-credentials: false, path: conf}
+      - run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 -o "$RUNNER_TEMP/g.tgz" "https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-25.3.4.1/graalvm-community-jdk-25i3-25.0.4.1_linux-aarch64_bin.tar.gz"
+          echo "7e8a3fbc2e4c28566107039a298cef690d86a37599a8e50536fc5a65b7f1bd56  $RUNNER_TEMP/g.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/graal"; tar -xzf "$RUNNER_TEMP/g.tgz" -C "$RUNNER_TEMP/graal" --strip-components=1
+          export JAVA_HOME="$RUNNER_TEMP/graal" PATH="$RUNNER_TEMP/graal/bin:$PATH"
+          mvn -B -ntp -q -DskipTests compile dependency:build-classpath -Dmdep.outputFile=target/classpath.txt 2>&1 | tail -20
+          node conf/fixtures/actor-heap-v1/run.mjs --rounds 3 java.mjs "$JAVA_HOME/bin/java" "$PWD"
