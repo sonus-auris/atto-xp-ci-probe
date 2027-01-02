@@ -1,0 +1,21 @@
+name: parens
+on: push
+permissions: {contents: read}
+jobs:
+  enums:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: a9003bf95ff4af1cd78b175b8b3d425990d1abe1, persist-credentials: false}
+      - run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo test --locked --test nominal_owning_enums --test nominal_generic_enums --test nominal_generic_arguments --test nominal_declaration_imports --test nominal_named_loans
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: a9003bf95ff4af1cd78b175b8b3d425990d1abe1, persist-credentials: false}
+      - run: cargo test --locked --no-fail-fast 2>&1 | grep -E "^test result|FAILED|failed|panicked|error" | tail -150; exit ${PIPESTATUS[0]}
