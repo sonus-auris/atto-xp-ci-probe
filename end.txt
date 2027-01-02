@@ -1,0 +1,102 @@
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 216822 files and directories currently installed.)
+Preparing to unpack .../libsqlite3-dev_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../sqlite3_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking sqlite3 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../libsqlite3-0_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Selecting previously unselected package clang.
+Preparing to unpack .../clang_1%3a18.0-59~exp2_amd64.deb ...
+Unpacking clang (1:18.0-59~exp2) ...
+Setting up libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up clang (1:18.0-59~exp2) ...
+Setting up sqlite3 (3.45.1-1ubuntu2.15) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+95 transfers, 85 reads
+▶ transactions over event-sourced actors
+  ✔ several programs can open a new file at the same moment (8148.093893ms)
+  ✔ all actors change, and a repeat changes nothing (7920.333624ms)
+  ✔ if one actor says no, none changes, and the answer is final (7915.533801ms)
+  ✔ a fault stores nothing, and the ID can be used again (7910.3398ms)
+  ✔ an actor with a new owner stops the transaction, but not the other actors (15.427966ms)
+  ✔ a commit with an unknown outcome is settled before the answer (31.996642ms)
+  ✔ a kill before the commit loses all of it, and a kill after it loses nothing (23.656065ms)
+  ✔ random kills never leave half a transfer, and no reader sees one (116.706822ms)
+  ✔ actors of different types, and effects (143.893849ms)
+  ✔ limits hold for the whole commit (179.801412ms)
+  ✔ a lost half is noticed (9.993416ms)
+  ✔ the file has the rows of the Rust journal (12.782115ms)
+✔ transactions over event-sourced actors (8151.015996ms)
+ℹ tests 12
+ℹ suites 1
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8245.658766
+20 kills, 861 acknowledged commands, 12 stored without a reply, 288 effects
+ok other actors run while one waits for the disk
+ok an actor takes one command at a time, in order
+ok a closed actor's lane is used again
+ok only the newest owner writes
+ok effects are sent until they are confirmed
+ok an actor is stopped while storage writes
+ok a storage queue that is too small is refused
+ok shutdown finishes the queue
+ok a start waits for the last owner
+ok a failed start lets the next owner in
+ok several stores work at the same time
+▶ event-sourced actors on the actor runtime
+  ✔ order, queues, owners, stops and shutdown (335.522832ms)
+  ✔ random kills lose and repeat no acknowledged command and no effect (305.626179ms)
+✔ event-sourced actors on the actor runtime (5286.360085ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5338.274118
+▶ event-sourced actors
+  ﹣ the C interface refuses a wrong order of calls, and threads can share a store (8.628865ms) # SKIP
+  ✔ values have the bytes that Java writes, and no others are read (3246.723055ms)
+  ✔ fields are stored in the same order as in Java (10.475132ms)
+  ✔ refusals, effects and a second owner: the file has the rows of the Rust journal (3283.775806ms)
+  ✔ the event type gains a case, and an older program returns: the file has the rows of the Rust journal (3335.477538ms)
+  ✔ takes over a file of the Rust journal (3261.721212ms)
+  ✔ a kill before the commit loses the command, and a kill after it does not (35.426141ms)
+  ✔ a commit with an unknown outcome is settled before the answer (30.369701ms)
+25 kills, 477 acknowledged commands, 10 kills between commit and reply
+  ✔ random kills lose no acknowledged command and repeat none (464.66046ms)
+  ✔ an owner that was replaced can neither write nor look up (15.887752ms)
+  ✔ a refusal is final, and a fault stores nothing (191.087312ms)
+  ✔ limits (363.081995ms)
+  ✔ effects are sent until a receiver has stored them (31.157145ms)
+  ✔ a start reads few events, and gives the same state as reading all of them (233.904465ms)
+  ✔ a changed program replays, and keeps or refuses old events (634.42057ms)
+  ✔ damaged data stops the owner (246.432583ms)
+✔ event-sourced actors (4132.432513ms)
+ℹ tests 16
+ℹ suites 1
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 4187.214206
