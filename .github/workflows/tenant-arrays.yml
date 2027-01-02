@@ -15,9 +15,9 @@ jobs:
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.llvm, ref: 2d14274b30f0f93bed2eb878b0bac964ac302746, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.llvm, ref: aa72ad637a304015b6bb612e268f60a44c3b18a5, persist-credentials: false}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.rs, ref: aa3d123a5640afbaf3ecbed82e59583f430edd75, path: build/rs, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.rs, ref: c8970a01020d8d407a979e92a86f1fe2fe8a052e, path: build/rs, persist-credentials: false}
       - run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
