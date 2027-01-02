@@ -14,7 +14,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 273f9c3de3fab712d1164181a996c0a5c7702b93, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 2d14274b30f0f93bed2eb878b0bac964ac302746, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { repository: atto-lang/atto-source.rs, ref: aa3d123a5640afbaf3ecbed82e59583f430edd75, path: rs, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
