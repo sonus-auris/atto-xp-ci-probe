@@ -15,8 +15,13 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {repository: atto-lang/atto-source.cranelift, ref: 829946c13ef73a4f6925676c9afbfaa1b3af95dd, persist-credentials: false}
       - run: rustup show active-toolchain || rustup toolchain install
-      - run: cargo build --locked --bins
-      - run: bash scripts/test-native-threads.sh 2>&1
+      - run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/native"; git -C "$RUNNER_TEMP/native" fetch -q --depth=1 --no-tags https://github.com/atto-lang/atto-source.llvm.git 04ec7d85514f9d7cffc09c35f24886f1a54be0ff; git -C "$RUNNER_TEMP/native" checkout -q FETCH_HEAD
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -qq; sudo apt-get install -y -qq libsqlite3-dev; fi
+          cargo build --locked --bin attoc-cranelift
+          ATTO_LLVM_ROOT="$RUNNER_TEMP/native" scripts/test-native-threads.sh target/debug/attoc-cranelift "$RUNNER_TEMP/threads"
+          ATTO_LLVM_ROOT="$RUNNER_TEMP/native" scripts/test-native-programs.sh target/debug/attoc-cranelift "$RUNNER_TEMP/programs" tasks-v1 actor-pools-v1 actor-tasks-v1 enum-actors-v1 option-state-v1 protocol-actors-v1 task-scope-v1 expect-v1 unwrap-v1 if-forms-v1 files-v1 env-v1
       - if: success() || failure()
         run: cargo test --locked --no-fail-fast --bins --lib --test nominal_receivers --test nominal_shared_syntax --test lock_policy 2>&1
       - if: success() || failure()
