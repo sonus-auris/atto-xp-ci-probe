@@ -1,0 +1,110 @@
+name: cl-calls
+on: push
+permissions: {contents: write}
+jobs:
+  guests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.cranelift
+          ref: 8162926cb3848daf62011452ab6c1c47184ac6a9
+          persist-credentials: false
+      - name: Run emitted guests against the pinned native record and array runtime
+        env:
+          # A commit of atto-source.llvm main. Compiled code calls its array views, error and loop round functions.
+          RUNTIME_COMMIT: 04ec7d85514f9d7cffc09c35f24886f1a54be0ff
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/native"
+          GIT_TERMINAL_PROMPT=0 git -C "$RUNNER_TEMP/native" -c credential.helper= fetch --depth=1 --no-tags https://github.com/atto-lang/atto-source.llvm.git "$RUNTIME_COMMIT"
+          test "$(git -C "$RUNNER_TEMP/native" rev-parse FETCH_HEAD)" = "$RUNTIME_COMMIT"
+          git -C "$RUNNER_TEMP/native" checkout -q FETCH_HEAD -- src/main/cpp/oreslang/runtime
+          cargo build --locked --bin orescranelift
+          runtime="$RUNNER_TEMP/native/src/main/cpp/oreslang/runtime"
+          python3 tests/native_nominal_identity.py --compiler target/debug/orescranelift --runtime "$runtime"
+          python3 tests/native_nominal_identity.py --compiler target/debug/orescranelift --runtime "$runtime" --sanitize
+      - if: always()
+        shell: bash
+        env: {TOKEN: "${{ github.token }}", JOB: "guests-${{ strategy.job-index }}"}
+        run: |
+          mkdir -p "$RUNNER_TEMP/log"; cd "$RUNNER_TEMP/log"; echo "${{ job.status }}" > status.txt
+          git init -q -b out; git add .; git -c user.name=ci -c user.email=ci@localhost commit -qm log
+          git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q "https://github.com/$GITHUB_REPOSITORY.git" "out:refs/heads/log-$GITHUB_REF_NAME-$JOB"
+  shared-library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: atto-lang/atto-source.cranelift
+          ref: 8162926cb3848daf62011452ab6c1c47184ac6a9
+          persist-credentials: false
+      - name: Run the shared library's guest programs and compare with the recorded results
+        env:
+          # Commits of atto-common-source and atto-source.llvm. Move COMMON_COMMIT when
+          # contracts/stdlib-guests-v1/results/cranelift.tsv is recorded again.
+          COMMON_COMMIT: be0f6e31d132021a67ba3d6eae97d14e6c137a06
+          RUNTIME_COMMIT: c98b72bac4c831ab94f4eb9c42ae024741efc94e
+        run: |
+          set -euo pipefail
+          fetch() {
+            git init -q "$RUNNER_TEMP/$1"
+            GIT_TERMINAL_PROMPT=0 git -C "$RUNNER_TEMP/$1" -c credential.helper= fetch --depth=1 --no-tags "https://github.com/atto-lang/$2.git" "$3"
+            test "$(git -C "$RUNNER_TEMP/$1" rev-parse FETCH_HEAD)" = "$3"
+          }
+          fetch common atto-common-source "$COMMON_COMMIT"
+          git -C "$RUNNER_TEMP/common" checkout -q FETCH_HEAD
+          fetch native atto-source.llvm "$RUNTIME_COMMIT"
+          git -C "$RUNNER_TEMP/native" checkout -q FETCH_HEAD
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsqlite3-dev
+          export ATTO_RUNTIME_OBJECTS="$RUNNER_TEMP/objects"
+          cargo build --locked --bin orescranelift
+          compiler="env ATTO_NATIVE_RUNTIME=$RUNNER_TEMP/native/src/main/cpp/oreslang/runtime sh $PWD/scripts/compile-nominal-aot.sh $PWD/target/debug/orescranelift"
+          cd "$RUNNER_TEMP/common"
+          cargo build --release --locked --manifest-path tools/atto-guests/Cargo.toml --target-dir "$RUNNER_TEMP/guests"
+          guests="$RUNNER_TEMP/guests/release/atto-guests"
+          "$guests" run --backend cranelift --compiler "$compiler" --revision "8162926cb3848daf62011452ab6c1c47184ac6a9" --jobs 4 --timeout 120 --out "$RUNNER_TEMP/cranelift.tsv"
+          "$guests" gate --baseline contracts/stdlib-guests-v1/results/cranelift.tsv --results "$RUNNER_TEMP/cranelift.tsv"
+      - if: always()
+        shell: bash
+        env: {TOKEN: "${{ github.token }}", JOB: "shared-library-${{ strategy.job-index }}"}
+        run: |
+          mkdir -p "$RUNNER_TEMP/log"; cd "$RUNNER_TEMP/log"; echo "${{ job.status }}" > status.txt
+          git init -q -b out; git add .; git -c user.name=ci -c user.email=ci@localhost commit -qm log
+          git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q "https://github.com/$GITHUB_REPOSITORY.git" "out:refs/heads/log-$GITHUB_REF_NAME-$JOB"
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: 8162926cb3848daf62011452ab6c1c47184ac6a9, persist-credentials: false}
+      - shell: bash
+        run: |
+          cargo clippy --locked --all-targets 2>&1 | grep -A8 '^warning\|^error' | head -40 || true
+          cargo test --locked --no-fail-fast 2>&1 | tee all.log | grep -E "^test result: F|FAILED|failed|panicked|^error|^    .--test|signal|overflow" | tail -200; mkdir -p "$RUNNER_TEMP/log"; tail -c 400000 all.log > "$RUNNER_TEMP/log/end.txt"; grep -B3 -A30 -E "FAILED|panicked" all.log | tail -c 100000 > "$RUNNER_TEMP/log/failed.txt" || true; grep -q "^test result: ok" all.log; ! grep -q "^test result: FAILED\|^error" all.log
+      - if: always()
+        shell: bash
+        env: {TOKEN: "${{ github.token }}", JOB: "suite-${{ strategy.job-index }}"}
+        run: |
+          mkdir -p "$RUNNER_TEMP/log"; cd "$RUNNER_TEMP/log"; echo "${{ job.status }}" > status.txt
+          git init -q -b out; git add .; git -c user.name=ci -c user.email=ci@localhost commit -qm log
+          git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q "https://github.com/$GITHUB_REPOSITORY.git" "out:refs/heads/log-$GITHUB_REF_NAME-$JOB"
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: 8162926cb3848daf62011452ab6c1c47184ac6a9, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-common-source, ref: 126e079ff634f2f312c1483abc54b64e29d5da60, path: _common, fetch-depth: 0, persist-credentials: false}
+      - run: cargo run --locked --manifest-path _common/tools/atto-stdlib/Cargo.toml -- check --upstream _common
+      - if: always()
+        shell: bash
+        env: {TOKEN: "${{ github.token }}", JOB: "library-${{ strategy.job-index }}"}
+        run: |
+          mkdir -p "$RUNNER_TEMP/log"; cd "$RUNNER_TEMP/log"; echo "${{ job.status }}" > status.txt
+          git init -q -b out; git add .; git -c user.name=ci -c user.email=ci@localhost commit -qm log
+          git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q "https://github.com/$GITHUB_REPOSITORY.git" "out:refs/heads/log-$GITHUB_REF_NAME-$JOB"
