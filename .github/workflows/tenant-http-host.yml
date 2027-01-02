@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {repository: atto-lang/atto-source.llvm, ref: 6a3458c18c001695edaa611b796d3622c65fbc71, persist-credentials: false}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.rs, ref: 5d92fe79ff6eb8e6cbf673abbab5043eae4a87e2, path: build/rs, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.rs, ref: a5e361e8ce515af071ced274801529dd58e91641, path: build/rs, persist-credentials: false}
       - run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
