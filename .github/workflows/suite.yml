@@ -1,32 +1,32 @@
 name: claude-redis
 on: { push: { branches: ["mirror/claude-redis"] } }
-permissions: { contents: read }
+permissions:
+  contents: read
+
 jobs:
-  redis:
+  server:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: atto-lang/atto-redis-clone.atto
+          ref: bac1a0b5d3acdfa14d9771557c81c3e47d586313
+          path: redis
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: atto-lang/atto-source.java
+          ref: main
+          path: compiler
+          persist-credentials: false
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: { version: '25.3', java-version: '25', distribution: graalvm }
-      - run: |
-          f() { git init -q $1; git -C $1 remote add origin https://github.com/atto-lang/$2.git; git -C $1 fetch -q --depth 1 origin $3; git -C $1 checkout -q --detach FETCH_HEAD; git -C $1 log -1 --oneline; }
-          f java atto-source.java c5d7ee1a253df50ec541afbbc3bd5a6e7e5dfe15; f redis atto-redis-clone.atto 7ede11f4b2ec6bc92b5f1768e76dea64681fe4e8
-          cd java; (mvn -B -ntp -q test-compile || mvn -B -ntp -q test-compile) > "$RUNNER_TEMP/build" 2>&1 || { tail -30 "$RUNNER_TEMP/build"; exit 1; }
-          CP=$(mvn -B -q -ntp dependency:build-classpath -Dmdep.outputFile=/dev/stdout | tail -1); ls target/native
-          cat > ../run.sh <<R
-          #!/bin/bash
-          exec java -Dores.thread.native.path=$PWD/target/native/liboresthread.so --enable-native-access=ALL-UNNAMED -cp "$PWD/target/classes:$CP" dev.oreslang.launcher.OresMain --allow=NETWORK,ACTOR_SPAWN "\$@"
-          R
-          chmod +x ../run.sh
-      - run: |
-          cargo build -q --release --offline --manifest-path redis/rust/Cargo.toml --bin resp_conformance
-          for i in 1 2 3; do
-            ./run.sh redis/src/server.atto > srv.txt 2>&1 & p=$!
-            for n in $(seq 1 120); do grep -q 'listening on' srv.txt && break; sleep 0.5; done
-            timeout 120 redis/rust/target/release/resp_conformance 127.0.0.1:6380 | tail -3; rc=${PIPESTATUS[0]}; echo "server round $i rc=$rc"; kill $p; wait $p || true; [ $rc = 0 ] || { head -20 srv.txt; exit 1; }
-          done
-          want() { [ "$2" = "$3" ] && echo "ok $1" || { echo "FAIL $1: got [$2] want [$3]"; exit 1; }; }
-          r=0; ./run.sh redis/src/redis_kv_smoke.atto 2>/dev/null || r=$?; want kv_smoke $r 42
-          r=0; ./run.sh redis/src/redis_map_guest.atto 2>/dev/null || r=$?; want map_guest $r 42
-          want actor_guest "$(./run.sh redis/src/redis_actor_guest.atto 2>/dev/null)" 'nil|set|get|delete|nil'
-          for g in redis_actor_stdio redis_stdio; do want $g "$(printf 'GET\nk1\nSET\nk1\nv1\nGET\nk1\nDEL\nk1\nDEL\nk1\nGET\nk1\n' | ./run.sh redis/guest/$g.atto 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')" 'READY NIL OK VALUE v1 ONE ZERO NIL'; done
+      - name: Build the compiler
+        working-directory: compiler
+        run: |
+          git log -1 --oneline
+          # A second try, because downloads can fail.
+          mvn -B -ntp -q test-compile || mvn -B -ntp -q test-compile
+      - name: Run the server and the guests
+        run: redis/ci/atto-server.sh compiler
