@@ -10,7 +10,7 @@ jobs:
         part: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.cranelift, ref: ab2f5ac1f8866376dfd3cfb9172cd8d4d3a10932}
+        with: {repository: atto-lang/atto-source.cranelift, ref: 36680b9580a81050a87c8c91ca5493165a6935d2}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
@@ -22,5 +22,25 @@ jobs:
           grep 'test result' test.txt | sort | uniq -c
           exit $rc
   ownership:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
-    with: {compilers: '["cranelift"]', ref: ab2f5ac1f8866376dfd3cfb9172cd8d4d3a10932, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@dc50358dde8ac506b84639f93a1a56436dca0422
+    with: {compilers: '["cranelift"]', ref: 36680b9580a81050a87c8c91ca5493165a6935d2, checker-ref: dc50358dde8ac506b84639f93a1a56436dca0422}
+  programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitize: ['0', '1', thread]
+    env: {SANITIZE: '${{ matrix.sanitize }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.cranelift, ref: 36680b9580a81050a87c8c91ca5493165a6935d2}
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.llvm, ref: 02eb1ae0b1641e6853cc8e2c79e40eb8fceff38e, path: native}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
+          mv native "$RUNNER_TEMP/native"
+          cargo build --locked --bin attoc-cranelift
+          dirs=$(grep -o 'programs" tasks-v1.*' .github/workflows/nominal-native-guests.yml | cut -d' ' -f2-)
+          echo "$dirs"
+          ATTO_LLVM_ROOT="$RUNNER_TEMP/native" scripts/test-native-programs.sh target/debug/attoc-cranelift "$RUNNER_TEMP/programs" $dirs
