@@ -1,0 +1,58 @@
+name: cranelift-suite
+on:
+  push:
+    branches: ['core-cl-*']
+permissions:
+  contents: read
+env:
+  SHA: f98ddd9218344a7c0541126356849bc0e95f2f2e
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, n: 6, i: 0 }
+          - { os: ubuntu-24.04, n: 6, i: 1 }
+          - { os: ubuntu-24.04, n: 6, i: 2 }
+          - { os: ubuntu-24.04, n: 6, i: 3 }
+          - { os: ubuntu-24.04, n: 6, i: 4 }
+          - { os: ubuntu-24.04, n: 6, i: 5 }
+          - { os: macos-15, n: 4, i: 0 }
+          - { os: macos-15, n: 4, i: 1 }
+          - { os: macos-15, n: 4, i: 2 }
+          - { os: macos-15, n: 4, i: 3 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - name: Check out the exact commit
+        run: |
+          set -euo pipefail
+          git init -q src && cd src
+          git fetch -q --depth 1 https://github.com/atto-lang/atto-source.cranelift.git "$SHA"
+          git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SHA"
+          rustup show active-toolchain || rustup toolchain install
+      - name: Lint
+        if: matrix.i == 0
+        working-directory: src
+        run: cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        if: always()
+        working-directory: src
+        env:
+          N: ${{ matrix.n }}
+          I: ${{ matrix.i }}
+        run: |
+          set -uo pipefail
+          if [ "$(uname)" = Darwin ]; then export TMPDIR="$(cd "$TMPDIR" && pwd -P)"; fi
+          args=(); k=0
+          for f in $(ls tests/*.rs | LC_ALL=C sort); do
+            [ $((k % N)) = "$I" ] && args+=(--test "$(basename "$f" .rs)"); k=$((k + 1))
+          done
+          [ "$I" = 0 ] && args+=(--lib --bins)
+          echo "parts: ${#args[@]}"
+          cargo test --locked --no-fail-fast "${args[@]}" 2>&1 | tee ../out.log; code=${PIPESTATUS[0]}
+          awk '/^test result/{p+=$4;f+=$6;i+=$8} END{print "SUM passed " p " failed " f " ignored " i}' ../out.log
+          grep -E '^test .* FAILED|^error' ../out.log || true
+          exit $code
