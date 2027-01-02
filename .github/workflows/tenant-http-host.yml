@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.llvm, ref: 7a96f93401f59c83a8e7af594c7300fd8e6b0024, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.llvm, ref: d5e4f5e1a3ccbc3b9c8e5b8bbfbb729f8bea79bf, persist-credentials: false}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {repository: atto-lang/atto-source.rs, ref: 890a4e0a5f619684e12708004c5f9a2295041234, path: build/rs, persist-credentials: false}
       - run: |
