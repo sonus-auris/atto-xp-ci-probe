@@ -1,0 +1,25 @@
+name: "core-rs-catching-quick"
+on: { push: { branches: ["mirror/core-rs-catching-quick"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+env: { RUST_MIN_STACK: "16777216", CARGO_TERM_COLOR: never }
+jobs:
+  quick:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.rs, ref: 6b8e625c3c953a72dd5c6447e7ba73474e7d83f3, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: rustup toolchain install 1.85.1 --profile minimal --target wasm32-unknown-unknown && rustup default 1.85.1
+      - run: |
+          set -o pipefail
+          cargo test --locked --no-fail-fast --lib --test actor_own_file_functions --test actor_enums --test actor_imports --test actor_upgrade_check_v1 --test actor_receive_memory --test actor_suspending_receive --test actor_init --test actor_state_effects --test susp_actor_mail --test browser_remote_actor --test inline_actor --test select_arms_v1 --test shared_return_lifetimes  2>&1 | tee q.log
+      - if: failure()
+        run: |
+          t=$(grep -aE -A14 '^error|panicked at|^test .*FAILED|AssertionError|not ok|^ok .*FAILED' q.log | head -c 12000 | head -150 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          for i in 0 1 2; do p="${t:$((i*3900)):3900}"; if [ -n "$p" ]; then echo "::error title=log $i::$p"; fi; done
+      - run: |
+          cargo build --locked --bin attoc
+          ATTOC=$PWD/target/debug/attoc node --test tests/actor-panic-skips-cleanup-guest.test.mjs
