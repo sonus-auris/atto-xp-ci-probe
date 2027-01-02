@@ -46,7 +46,7 @@ jobs:
             n=$((n+1)); r=0; ./run.sh $f > o.txt 2> e.txt || r=$?
             case $f in
             */reject/*) want=$(sed -n 's,^// reject: *,,p' $f | head -1); { [ $r = 1 ] && grep -qF -- "$want" e.txt; } || { bad=1; echo "BAD $f want [$want] exit $r: $(head -c 300 e.txt)"; } ;;
-            *) want=$(sed -n 's,^// exit: *,,p' $f); { [ "$(sed -n 's,^// out: *,,p' $f)" = "$(cat o.txt)" ] && { [ "${want:-any}" = any ] || [ $r = "$want" ]; }; } || { bad=1; echo "BAD $f exit $r want $want: $(head -c 300 e.txt)"; diff <(sed -n 's,^// out: *,,p' $f) o.txt | head -5; } ;;
+            *) want=$(sed -n 's,^// exit: *,,p' $f); { [ "$(sed -n 's,^// out: *,,p' $f)" = "$(cat o.txt)" ] && { [ "${want:-any}" = any ] || [ $r = "$want" ] || { [ "$want" = nonzero ] && [ $r != 0 ]; }; }; } || { bad=1; echo "BAD $f exit $r want $want: $(head -c 300 e.txt)"; diff <(sed -n 's,^// out: *,,p' $f) o.txt | head -5; } ;;
             esac; done; echo "$n exception programs"; exit $bad
       - name: Ownership programs
         if: matrix.part == 'ownership'
