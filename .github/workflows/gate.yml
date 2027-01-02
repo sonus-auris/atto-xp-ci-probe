@@ -1,0 +1,46 @@
+name: programs
+on: push
+permissions: {contents: write}
+jobs:
+  programs:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: plain, sanitize: "0", seed: 1}
+          - {name: plain-2, sanitize: "0", seed: 2}
+          - {name: address, sanitize: "1", seed: 3}
+          - {name: thread, sanitize: thread, seed: 4}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: 242d8731131f6b35c9089afe187b1b1119fbdc1e, path: eventlog, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.llvm, ref: 4e3bfc498608cf303782af8f5d6d3d307ade0162, path: llvm, persist-credentials: false}
+      - name: everything
+        env:
+          SANITIZE: ${{ matrix.sanitize }}
+          ATTO_PROGRAMS: ${{ github.workspace }}/programs
+          ATTO_CHAOS_SECONDS: 120
+          ATTO_CHAOS_SEED: ${{ matrix.seed }}
+          TSAN_OPTIONS: halt_on_error=1
+        run: |
+          mkdir log
+          exec > >(tee log/all.txt) 2>&1
+          set -x
+          sudo apt-get update -q >/dev/null && sudo apt-get install -qy clang libsqlite3-dev >/dev/null
+          cargo build -q --locked --manifest-path llvm/nominal-compiler/Cargo.toml --bin atto-llvm
+          eventlog/capi/programs.sh llvm programs
+          cd eventlog/capi
+          cargo fmt --check; cargo clippy -q --locked --test programs -- -D warnings
+          cargo test -q --locked --test programs -- --nocapture
+      - if: always()
+        run: |
+          echo "${{ job.status }}" > log/status.txt
+          tail -c 200000 log/all.txt > log/end.txt; rm log/all.txt
+          cd log; git init -q -b out; git add .; git -c user.name=ci -c user.email=ci@localhost commit -qm log
+          git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q "https://github.com/$GITHUB_REPOSITORY.git" "out:refs/heads/log-$GITHUB_REF_NAME-${{ matrix.name }}"
+        env: {TOKEN: "${{ github.token }}"}
