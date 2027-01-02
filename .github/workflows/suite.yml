@@ -1,0 +1,23 @@
+name: "claude-graal-loops-1"
+on: { push: { branches: ["mirror/claude-graal-loops-1"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    strategy: { fail-fast: false, matrix: { side: [head, base], shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } }
+    name: "${{ matrix.side }} ${{ matrix.shard }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.graal, ref: "${{ matrix.side == 'head' && 'f41cb308f182fc66714394324ef6cf628adf7785' || '3773ea721f6b9f8b767408b8203c70b27ad1d883' }}", persist-credentials: false }
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: { version: '25.3', java-version: '25', distribution: 'graalvm', cache: maven }
+      - run: mvn -B -ntp -q test-compile
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq z3
+      - name: Tests
+        run: |
+          (cd target/test-classes; find . -name '*Test.class' -o -name '*Tests.class' -o -name 'Test*.class' -o -name '*TestCase.class' | grep -v '\$' | sed 's#^\./##;s#\.class$#.java#' | sort -u) | awk 'NR%10==${{ matrix.shard }}' > "$RUNNER_TEMP/shard.txt"
+          wc -l < "$RUNNER_TEMP/shard.txt"
+          mvn -B -ntp -Dores.runtime.carriers=native surefire:test -Dsurefire.includesFile="$RUNNER_TEMP/shard.txt" -Dsurefire.failIfNoSpecifiedTests=false || echo SUITE_FAILED
+          cat target/surefire-reports/TEST-*.xml | node -e 'let t=require("fs").readFileSync(0,"utf8"),n=0;for(const m of t.matchAll(/<testcase name="([^"]*)" classname="([^"]*)"[^>]*?(\/>|>([\s\S]*?)<\/testcase>)/g)){n++;if(/<(failure|error)[ >]/.test(m[4]||""))console.log("BAD "+m[2]+"#"+m[1].slice(0,140))}console.log("TESTS "+n)'
