@@ -1,0 +1,30 @@
+name: "claude-java-4401"
+on: {push: {branches: ["mirror/claude-java-4401"]}}
+permissions: {contents: read}
+concurrency: {group: "${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  compare:
+    strategy: {fail-fast: false, matrix: {compiler: [java], seed: [9, 77, 4242]}}
+    name: "seed ${{ matrix.seed }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-borrow-checker.rs, ref: f6092fb09329f3c785472b023281aabe2b4d8dea, path: checker, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: "atto-lang/atto-source.${{ matrix.compiler == 'llvm-actors' && 'llvm' || matrix.compiler == 'rs-nominal' && 'rs' || matrix.compiler }}", ref: "${{ matrix.compiler == 'cranelift' && '0972f2cfd0612f256abbc5e7843e46e0cd46b5bb' || startsWith(matrix.compiler, 'rs') && 'main' || '0972f2cfd0612f256abbc5e7843e46e0cd46b5bb' }}", path: compiler, persist-credentials: false}
+      - if: matrix.compiler == 'rs-nominal'
+        run: rustup toolchain install 1.99.1 --profile minimal && echo RUSTUP_TOOLCHAIN=1.99.1 >> "$GITHUB_ENV"
+      - if: matrix.compiler == 'llvm'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends llvm-19-dev cmake
+      - env: {COMPILER: "${{ matrix.compiler }}", LLVM_CONFIG: llvm-config-19}
+        run: |
+          set -euo pipefail
+          git -C compiler log -1 --format='COMPILER %H'
+          strict=(); if [ "$COMPILER" = llvm ]; then strict=(--require-graphs); fi
+          if [ -n "${JAVA_HOME_25_X64:-}" ]; then export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH; fi
+          checker/conformance/ownership-programs-v1/run.sh "$COMPILER" compiler "$RUNNER_TEMP/out" "${strict[@]}" --random ${{ matrix.seed }} 3000
+      - if: always()
+        run: |
+          find "$RUNNER_TEMP/out" -type f | wc -l
+          if grep -rl E_ASSIGN_NEEDS_ARROW "$RUNNER_TEMP/out" | head; then echo "ARROW_REFUSALS $(grep -rho E_ASSIGN_NEEDS_ARROW "$RUNNER_TEMP/out" | wc -l)"; fi
