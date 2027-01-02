@@ -1,0 +1,21 @@
+name: size
+on: { push: { branches: ["mirror/core-rs-size"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  size:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { ref: [b1ea7b5d70d5e8cfd7f1425d2ea4543a4b3ff4fa, 0e8fc57eebbba9c9569c6c9b704a852d5a394693] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.rs, ref: "${{ matrix.ref }}", persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: |
+          set -eu
+          rustup toolchain install 1.85.1 --profile minimal --target wasm32-unknown-unknown
+          CARGO_PROFILE_RELEASE_OPT_LEVEL=z cargo +1.85.1 rustc --locked --release --lib --target wasm32-unknown-unknown -- -C link-arg=--max-memory=67108864
+          npm ci --prefix ci/browser-optimizer --ignore-scripts
+          node --stack-size=8000 ci/browser-optimizer/node_modules/binaryen/bin/wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types --enable-multivalue target/wasm32-unknown-unknown/release/atto_compiler.wasm -o "$RUNNER_TEMP/out.wasm"
+          echo "SIZE $(git rev-parse --short HEAD) $(wc -c < "$RUNNER_TEMP/out.wasm") of 4194304"
