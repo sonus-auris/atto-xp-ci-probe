@@ -3,8 +3,26 @@ on: { push: { branches: ["mirror/claude-rsnom"] } }
 permissions: { contents: read }
 jobs:
   rs:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@77d4dc1af0542d84dd53ef80308668fc16b90dd5
-    with: { compilers: '["rs-nominal"]', ref: e18b70507ee6945f91f609ebf35aa21d7961cfeb, checker-ref: 77d4dc1af0542d84dd53ef80308668fc16b90dd5 }
-  llvm:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@77d4dc1af0542d84dd53ef80308668fc16b90dd5
-    with: { compilers: '["llvm-actors"]', ref: a6f2cfa1ccbab5092ad99d7294b41bedb8dbe1ea, checker-ref: 77d4dc1af0542d84dd53ef80308668fc16b90dd5 }
+    name: "rs ${{ matrix.side }} ${{ matrix.part }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { side: [1de4d7a464fae6ab2e3550aaba42df336c98dae0, 96c5329777fa79e8707779f1444fd6883f0e9d1c], part: [0, 1, 2, 3] }
+    steps:
+      - run: |
+          git clone -q --filter=blob:none https://github.com/atto-lang/atto-source.rs.git src && cd src && git checkout -q --detach ${{ matrix.side }}; git log -1 --oneline
+      - run: |
+          cd src; rustc --version; node --version
+          args=(); [ ${{ matrix.part }} != 0 ] || args=(--lib --bins)
+          for t in $(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[]|select(.name=="atto-compiler-browser").targets[]|select(.kind[0]=="test").name' | sort | awk 'NR%4==${{ matrix.part }}'); do args+=(--test "$t"); done
+          set +e; cargo test --locked --no-fail-fast "${args[@]}" > ../log.txt 2>&1; rc=$?
+          echo "CARGO_RC $rc"; grep -E "^test .*FAILED$" ../log.txt | sort -u | sed 's/^/FAILED-TEST /'
+          grep -E "^error" ../log.txt | head -20
+          grep -E "^test result" ../log.txt | awk '{p+=$4;f+=$6} END {print "TOTAL passed",p,"failed",f}'
+  shared:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@0b13f841391b78192e19118a3ff6e2720b0d4a06
+    with: { compilers: '["rs-nominal", "llvm", "llvm-actors", "java", "cranelift"]', ref: main, checker-ref: 0b13f841391b78192e19118a3ff6e2720b0d4a06 }
+  shared-rs:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@0b13f841391b78192e19118a3ff6e2720b0d4a06
+    with: { compilers: '["rs"]', ref: 1de4d7a464fae6ab2e3550aaba42df336c98dae0, checker-ref: 0b13f841391b78192e19118a3ff6e2720b0d4a06 }
