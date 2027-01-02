@@ -2,7 +2,7 @@
 name: cranelift 1385 and llvm 2999
 on: { push: { branches: ['core-fnval-*'] } }
 permissions: { contents: read }
-env: { CL: 417930b1cce8bad6ed4ea5326a1d327dca85120a, LL: cf743ee06eff8194911cc549c8ef5d57a24407d4, CF: 02584cc753c034d2dea855b4c9708f2c4399d656, BC: f6092fb09329f3c785472b023281aabe2b4d8dea }
+env: { CL: 417930b1cce8bad6ed4ea5326a1d327dca85120a, LL: 6263e9a766c1ad8dc3eb52d6bf17b57b32e7625b, CF: 02584cc753c034d2dea855b4c9708f2c4399d656, BC: f6092fb09329f3c785472b023281aabe2b4d8dea }
 defaults: { run: { shell: bash } }
 jobs:
   llvm:
