@@ -1,0 +1,9 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+fnc look(Box b): int { return b.n; }
+pub fnc main(): int {
+  val b = new Box(5); defer stdio.println(to_string(b.n)); set b.n <- 42; return 0;
+}
