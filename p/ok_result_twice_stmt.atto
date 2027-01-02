@@ -1,0 +1,5 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+pub fnc main(): int { let Result<Box, string> r = Ok(new Box(21)); let mut int sum = 0; do match r over on Ok(b) -> { set sum <- sum + b.n; } on Err(e) -> { } end do match r over on Ok(b) -> { set sum <- sum + b.n; } on Err(e) -> { } end return sum; }
