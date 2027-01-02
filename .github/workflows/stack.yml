@@ -1,0 +1,32 @@
+name: stack use of the nesting tests
+on: { push: { branches: ['ci/rs-stack-**'] } }
+permissions: { contents: read }
+jobs:
+  stack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { sha: ["5f795cee29ebf64a56e25651c5d67a454db3893a"] } }
+    steps:
+      - shell: bash
+        run: |
+          git clone -q https://github.com/atto-lang/atto-source.rs.git s && cd s && git checkout -q ${{ matrix.sha }}
+          cargo test --locked --test direct_lambda_audit --no-run 2>&1 | grep -E "^error|Executable" | tee x
+          T=$(sed -n 's/.*(\(.*\)).*/\1/p' x | tail -1)
+          for t in nested_statement nested_expression; do lo=300; hi=8000; while [ $((hi-lo)) -gt 10 ]; do m=$(((lo+hi)/2)); if RUST_MIN_STACK=$((m*1024)) $T $t >/dev/null 2>&1; then hi=$m; else lo=$m; fi; done; echo "STACK $t $hi KiB"; done
+          (sudo apt-get update -qq; sudo apt-get install -y -qq gdb) >/dev/null 2>&1; gdb --version | head -1
+          cat > g.py <<'PY'
+          import gdb
+          gdb.execute("set pagination off"); gdb.execute("run nested_statement --test-threads=1")
+          f=gdb.newest_frame(); prev=None; tot={}; order=[]
+          while f is not None:
+              sp=int(f.read_register("rsp"))
+              if prev is not None:
+                  n=prev[0]
+                  if n not in tot: tot[n]=[0,0]; order.append(n)
+                  tot[n][0]+=sp-prev[1]; tot[n][1]+=1
+              prev=(f.name() or "?",sp)
+              try: f=f.older()
+              except gdb.error: break
+          for n in order: print("FRAME",tot[n][0],tot[n][1],n[:150])
+          PY
+          RUST_MIN_STACK=2073600 gdb -q -batch -x g.py $T 2>&1 | grep -vE "^\[|^warning" | tail -40 | sed 's/^/GDB /'
