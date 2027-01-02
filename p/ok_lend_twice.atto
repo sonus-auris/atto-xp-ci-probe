@@ -1,0 +1,12 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+  pub read(): int { return self.n; }
+end
+define class Step as
+  pub let Option<Box> item;
+  constructor(int n) { self.item = Some(new Box(n)); }
+end
+define enum Slot { Full { box: Box }, Empty }
+fnc look(Option<Box> o): int { return match o over on Some(b) -> b.n, on None -> 0 end; }
+pub fnc main(): int { let Option<Box> o = Some(new Box(21)); return look(o) + look(o); }
