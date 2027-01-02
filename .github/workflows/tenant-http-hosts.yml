@@ -1,7 +1,7 @@
-name: HTTP for tenants, from every host
+name: Waiting tenants, every host
 on:
   push:
-    branches: ['ci/tenant-http-hosts']
+    branches: ['ci/tenant-await-hosts']
 permissions:
   contents: read
 jobs:
@@ -14,15 +14,15 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 5685d390af2275a9cacea696e7fe1acaf0834623, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 4e6900f869181fa63d568bf02d211e1bdd605ed0, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.rs, ref: ed4bef09a93afc53c9d8f2aa8684e5767a04fe40, path: rs, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.rs, ref: b5a4d971e52c44f6474f5ac6cc593c74010e60fa, path: rs, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.net, ref: e6b852725cec1cb9831b626a049792fb9a99c455, path: net, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.net, ref: d2569acba48ad774b8267b81228187f9cb0de065, path: net, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.cranelift, ref: 52aa84fb091a16cad5cbba01b49183660b83ef07, path: cranelift, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.cranelift, ref: 1d13ec20eb6a0b1c5d2af9333a40c0f4f339057a, path: cranelift, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.java, ref: c95cecd3d63b00dc5b545cb6a1b820cb08249e17, path: java, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.java, ref: b3b7bf7e6c4cea7da413a781109ea85a620eb235, path: java, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 llvm-19-dev lld-19 ninja-build wabt cmake python3 libssl-dev jq zlib1g-dev
       - name: Compilers, from source
         run: |
@@ -115,7 +115,7 @@ jobs:
             local n=$1; shift; local d=$R/files-$n; mkdir -p $d/in/private $d/out; cd $d; echo hello > in/a.txt; echo secret > in/private/key.txt
             run() { # file to read, options
               local from=$1; shift
-              timeout 60 "${cmd[@]}" --kind 1 --files 0 "$@" $C 'init:[{"ActorRef": 0}]' "{\"from\":\"$from\",\"to\":\"out/r.txt\"}" -- --typed-compiler atto-nominal-wasm --scratch-bytes 131072 > run.log 2>&1; }
+              timeout 60 "${cmd[@]}" --kind 1 --files 0 "$@" $C 'init:[{"ActorRef": 0}]' "{\"source\":\"$from\",\"to\":\"out/r.txt\"}" -- --typed-compiler atto-nominal-wasm --scratch-bytes 131072 > run.log 2>&1; }
             cmd=("$@")
             is() { if [ "$(cat out/r.txt 2>/dev/null)" = "$2" ]; then echo "$n: $1 ok"; else echo "$n FAIL: $1, got '$(cat out/r.txt 2>/dev/null)'"; tail -5 run.log; bad=1; fi; rm -f out/r.txt; }
             run in/a.txt --allow-read=in --allow-write=out; is "copies an allowed file" hello
@@ -141,7 +141,7 @@ jobs:
             local n=$1; shift; cmd=("$@")
             run() { # what, wanted, page, options
               local what=$1 want=$2 from=$3; shift 3; rm -f $seen
-              timeout 60 "${cmd[@]}" --kind 1 --http 0 "$@" $C 'init:[{"ActorRef": 0}]' "{\"from\":\"$from\",\"to\":\"http://127.0.0.1:$P/seen\"}" -- --typed-compiler atto-nominal-wasm --scratch-bytes 131072 > run.log 2>&1
+              timeout 60 "${cmd[@]}" --kind 1 --http 0 "$@" $C 'init:[{"ActorRef": 0}]' "{\"source\":\"$from\",\"to\":\"http://127.0.0.1:$P/seen\"}" -- --typed-compiler atto-nominal-wasm --scratch-bytes 131072 > run.log 2>&1
               local got=$(head -c 40 $seen 2> /dev/null | head -1)
               if grep -q '^end: None' run.log && [[ "$got" == $want ]]; then echo "$n: $what ok"; else echo "$n FAIL: $what, got '$got'"; tail -5 run.log; bad=1; fi; }
             run "a page" "200 page" http://127.0.0.1:$P/page --allow-net=127.0.0.1:$P
