@@ -1,0 +1,191 @@
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
+Preparing to unpack .../libsqlite3-dev_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../sqlite3_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking sqlite3 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../libsqlite3-0_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Selecting previously unselected package clang.
+Preparing to unpack .../clang_1%3a18.0-59~exp2_amd64.deb ...
+Unpacking clang (1:18.0-59~exp2) ...
+Setting up libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up clang (1:18.0-59~exp2) ...
+Setting up sqlite3 (3.45.1-1ubuntu2.15) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+▶ transactions over event-sourced actors
+  ✔ all actors change, and a repeat changes nothing (9303.53656ms)
+  ✔ if one actor says no, none changes, and the answer is final (9333.049314ms)
+  ✔ a fault stores nothing, and the ID can be used again (9285.663048ms)
+  ✔ an actor with a new owner stops the transaction, but not the other actors (9305.471143ms)
+  ✔ a commit with an unknown outcome is settled before the answer (159.592166ms)
+  ✔ a kill before the commit loses all of it, and a kill after it loses nothing (94.969044ms)
+95 transfers, 560 reads
+  ✔ random kills never leave half a transfer, and no reader sees one (805.699244ms)
+  ✔ actors of different types, and effects (526.941982ms)
+  ✔ limits hold for the whole commit (590.197277ms)
+  ✔ a lost half is noticed (41.810176ms)
+  ✔ the file has the rows of the Rust journal (375.729867ms)
+✔ transactions over event-sourced actors (10122.290315ms)
+ℹ tests 11
+ℹ suites 1
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10181.045699
+✔ namespaces and effects: accepted (8.015986ms)
+✔ namespaces and effects: no namespace (5.691094ms)
+✔ namespaces and effects: a folder namespace (2.412468ms)
+✔ namespaces and effects: a reserved namespace (2.208781ms)
+✔ namespaces and effects: a long namespace (2.202562ms)
+✔ namespaces and effects: effects without Publishes (2.172298ms)
+✔ namespaces and effects: Publishes without effects (2.211906ms)
+✔ namespaces and effects: another state (2.093682ms)
+✔ namespaces and effects: another event (2.643613ms)
+✔ namespaces and effects: another effect (2.243533ms)
+✔ namespaces and effects: one effect (2.269426ms)
+✔ namespaces and effects: effects twice (2.230484ms)
+✔ namespaces and effects: a path without a list (2.060793ms)
+✔ accepts the same programs as Java, and the output is valid (1023.534638ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1111.083258
+ok other actors run while one waits for the disk
+ok an actor takes one command at a time, in order
+ok a closed actor's lane is used again
+ok only the newest owner writes
+ok effects are sent until they are confirmed
+ok an actor is stopped while storage writes
+ok a storage queue that is too small is refused
+ok shutdown finishes the queue
+ok a start waits for the last owner
+ok a failed start lets the next owner in
+ok several stores work at the same time
+▶ event-sourced actors on the actor runtime
+  ✔ order, queues, owners, stops and shutdown (544.976803ms)
+20 kills, 507 acknowledged commands, 5 stored without a reply, 168 effects
+  ✔ random kills lose and repeat no acknowledged command and no effect (984.790757ms)
+✔ event-sourced actors on the actor runtime (12328.093266ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12388.217478
+▶ event-sourced actors
+  ﹣ the C interface refuses a wrong order of calls, and threads can share a store (6.493137ms) # SKIP
+  ✔ values have the bytes that Java writes, and no others are read (6956.855093ms)
+  ✔ fields are stored in the same order as in Java (12.745528ms)
+  ✖ refusals, effects and a second owner: the file has the rows of the Rust journal (7016.820853ms)
+  ✖ the event type gains a case, and an older program returns: the file has the rows of the Rust journal (7368.514386ms)
+  ✔ takes over a file of the Rust journal (6951.658751ms)
+  ✔ a kill before the commit loses the command, and a kill after it does not (92.189379ms)
+  ✔ a commit with an unknown outcome is settled before the answer (92.05118ms)
+25 kills, 267 acknowledged commands, 10 kills between commit and reply
+  ✔ random kills lose no acknowledged command and repeat none (1866.067399ms)
+  ✔ an owner that was replaced can neither write nor look up (96.005016ms)
+  ✔ a refusal is final, and a fault stores nothing (641.734708ms)
+  ✔ limits (1324.738237ms)
+  ✔ effects are sent until a receiver has stored them (219.08664ms)
+  ✔ a start reads few events, and gives the same state as reading all of them (1266.903901ms)
+  ✔ a changed program replays, and keeps or refuses old events (2257.793039ms)
+  ✔ damaged data stops the owner (1105.928575ms)
+✖ event-sourced actors (9959.06787ms)
+ℹ tests 16
+ℹ suites 1
+ℹ pass 13
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 10040.43801
+
+✖ failing tests:
+
+test at tests/event_sourced_actor_v1.test.mjs:220:41
+✖ refusals, effects and a second owner: the file has the rows of the Rust journal (7016.820853ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      "CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END",
+      "CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END",
+      "CREATE TRIGGER operations_no_delete BEFORE DELETE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END",
+      "CREATE TRIGGER operations_no_update BEFORE UPDATE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END",
+  +   "CREATE TRIGGER prepared_streams_wait BEFORE UPDATE OF head ON streams WHEN NEW.head<>OLD.head AND EXISTS(SELECT 1 FROM prepared WHERE stream=NEW.id) BEGIN SELECT RAISE(ABORT,'the stream waits for a transaction'); END",
+      'CREATE TABLE events( stream BLOB NOT NULL REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, operation TEXT NOT NULL, kind INTEGER NOT NULL, schema INTEGER NOT NULL, payload BLOB NOT NULL, digest BLOB NOT NULL, PRIMARY KEY(stream,sequence))',
+      'CREATE TABLE operations( stream BLOB NOT NULL REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, head INTEGER NOT NULL, events INTEGER NOT NULL, reply BLOB NOT NULL, PRIMARY KEY(stream,operation))',
+      'CREATE TABLE outbox( entry INTEGER PRIMARY KEY AUTOINCREMENT, stream BLOB NOT NULL, operation TEXT NOT NULL, position INTEGER NOT NULL, payload BLOB NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, UNIQUE(stream,operation,position), FOREIGN KEY(stream,operation) REFERENCES operations(stream,operation))',
+  +   'CREATE TABLE prepared( stream BLOB PRIMARY KEY REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, expected INTEGER NOT NULL, home BLOB NOT NULL, change BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID',
+      'CREATE TABLE snapshots( stream BLOB PRIMARY KEY REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, schema INTEGER NOT NULL, state BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID',
+      'CREATE TABLE streams( id BLOB PRIMARY KEY, epoch INTEGER NOT NULL, head INTEGER NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID',
+      'CREATE INDEX outbox_pending ON outbox(stream,entry) WHERE delivered=0'
+    ]
+  
+      at TestContext.<anonymous> (file:///home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/tests/event_sourced_actor_v1.test.mjs:249:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 3)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ "CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END", "CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END", "CREATE TRIGGER operations_no_delete BEFORE DELETE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END", "CREATE TRIGGER operations_no_update BEFORE UPDATE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END", "CREATE TRIGGER prepared_streams_wait BEFORE UPDATE OF head ON streams WHEN NEW.head<>OLD.head AND EXISTS(SELECT 1 FROM prepared WHERE stream=NEW.id) BEGIN SELECT RAISE(ABORT,'the stream waits for a transaction'); END", 'CREATE TABLE events( stream BLOB NOT NULL REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, operation TEXT NOT NULL, kind INTEGER NOT NULL, schema INTEGER NOT NULL, payload BLOB NOT NULL, digest BLOB NOT NULL, PRIMARY KEY(stream,sequence))', 'CREATE TABLE operations( stream BLOB NOT NULL REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, head INTEGER NOT NULL, events INTEGER NOT NULL, reply BLOB NOT NULL, PRIMARY KEY(stream,operation))', 'CREATE TABLE outbox( entry INTEGER PRIMARY KEY AUTOINCREMENT, stream BLOB NOT NULL, operation TEXT NOT NULL, position INTEGER NOT NULL, payload BLOB NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, UNIQUE(stream,operation,position), FOREIGN KEY(stream,operation) REFERENCES operations(stream,operation))', 'CREATE TABLE prepared( stream BLOB PRIMARY KEY REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, expected INTEGER NOT NULL, home BLOB NOT NULL, change BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE TABLE snapshots( stream BLOB PRIMARY KEY REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, schema INTEGER NOT NULL, state BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE TABLE streams( id BLOB PRIMARY KEY, epoch INTEGER NOT NULL, head INTEGER NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE INDEX outbox_pending ON outbox(stream,entry) WHERE delivered=0' ],
+    expected: [ "CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END", "CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END", "CREATE TRIGGER operations_no_delete BEFORE DELETE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END", "CREATE TRIGGER operations_no_update BEFORE UPDATE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END", 'CREATE TABLE events( stream BLOB NOT NULL REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, operation TEXT NOT NULL, kind INTEGER NOT NULL, schema INTEGER NOT NULL, payload BLOB NOT NULL, digest BLOB NOT NULL, PRIMARY KEY(stream,sequence))', 'CREATE TABLE operations( stream BLOB NOT NULL REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, head INTEGER NOT NULL, events INTEGER NOT NULL, reply BLOB NOT NULL, PRIMARY KEY(stream,operation))', 'CREATE TABLE outbox( entry INTEGER PRIMARY KEY AUTOINCREMENT, stream BLOB NOT NULL, operation TEXT NOT NULL, position INTEGER NOT NULL, payload BLOB NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, UNIQUE(stream,operation,position), FOREIGN KEY(stream,operation) REFERENCES operations(stream,operation))', 'CREATE TABLE snapshots( stream BLOB PRIMARY KEY REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, schema INTEGER NOT NULL, state BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE TABLE streams( id BLOB PRIMARY KEY, epoch INTEGER NOT NULL, head INTEGER NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE INDEX outbox_pending ON outbox(stream,entry) WHERE delivered=0' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/event_sourced_actor_v1.test.mjs:220:41
+✖ the event type gains a case, and an older program returns: the file has the rows of the Rust journal (7368.514386ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      "CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END",
+      "CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END",
+      "CREATE TRIGGER operations_no_delete BEFORE DELETE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END",
+      "CREATE TRIGGER operations_no_update BEFORE UPDATE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END",
+  +   "CREATE TRIGGER prepared_streams_wait BEFORE UPDATE OF head ON streams WHEN NEW.head<>OLD.head AND EXISTS(SELECT 1 FROM prepared WHERE stream=NEW.id) BEGIN SELECT RAISE(ABORT,'the stream waits for a transaction'); END",
+      'CREATE TABLE events( stream BLOB NOT NULL REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, operation TEXT NOT NULL, kind INTEGER NOT NULL, schema INTEGER NOT NULL, payload BLOB NOT NULL, digest BLOB NOT NULL, PRIMARY KEY(stream,sequence))',
+      'CREATE TABLE operations( stream BLOB NOT NULL REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, head INTEGER NOT NULL, events INTEGER NOT NULL, reply BLOB NOT NULL, PRIMARY KEY(stream,operation))',
+      'CREATE TABLE outbox( entry INTEGER PRIMARY KEY AUTOINCREMENT, stream BLOB NOT NULL, operation TEXT NOT NULL, position INTEGER NOT NULL, payload BLOB NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, UNIQUE(stream,operation,position), FOREIGN KEY(stream,operation) REFERENCES operations(stream,operation))',
+  +   'CREATE TABLE prepared( stream BLOB PRIMARY KEY REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, expected INTEGER NOT NULL, home BLOB NOT NULL, change BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID',
+      'CREATE TABLE snapshots( stream BLOB PRIMARY KEY REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, schema INTEGER NOT NULL, state BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID',
+      'CREATE TABLE streams( id BLOB PRIMARY KEY, epoch INTEGER NOT NULL, head INTEGER NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID',
+      'CREATE INDEX outbox_pending ON outbox(stream,entry) WHERE delivered=0'
+    ]
+  
+      at TestContext.<anonymous> (file:///home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/tests/event_sourced_actor_v1.test.mjs:249:12)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Suite.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ "CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END", "CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END", "CREATE TRIGGER operations_no_delete BEFORE DELETE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END", "CREATE TRIGGER operations_no_update BEFORE UPDATE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END", "CREATE TRIGGER prepared_streams_wait BEFORE UPDATE OF head ON streams WHEN NEW.head<>OLD.head AND EXISTS(SELECT 1 FROM prepared WHERE stream=NEW.id) BEGIN SELECT RAISE(ABORT,'the stream waits for a transaction'); END", 'CREATE TABLE events( stream BLOB NOT NULL REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, operation TEXT NOT NULL, kind INTEGER NOT NULL, schema INTEGER NOT NULL, payload BLOB NOT NULL, digest BLOB NOT NULL, PRIMARY KEY(stream,sequence))', 'CREATE TABLE operations( stream BLOB NOT NULL REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, head INTEGER NOT NULL, events INTEGER NOT NULL, reply BLOB NOT NULL, PRIMARY KEY(stream,operation))', 'CREATE TABLE outbox( entry INTEGER PRIMARY KEY AUTOINCREMENT, stream BLOB NOT NULL, operation TEXT NOT NULL, position INTEGER NOT NULL, payload BLOB NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, UNIQUE(stream,operation,position), FOREIGN KEY(stream,operation) REFERENCES operations(stream,operation))', 'CREATE TABLE prepared( stream BLOB PRIMARY KEY REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, expected INTEGER NOT NULL, home BLOB NOT NULL, change BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE TABLE snapshots( stream BLOB PRIMARY KEY REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, schema INTEGER NOT NULL, state BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE TABLE streams( id BLOB PRIMARY KEY, epoch INTEGER NOT NULL, head INTEGER NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE INDEX outbox_pending ON outbox(stream,entry) WHERE delivered=0' ],
+    expected: [ "CREATE TRIGGER events_no_delete BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END", "CREATE TRIGGER events_no_update BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'events are append-only'); END", "CREATE TRIGGER operations_no_delete BEFORE DELETE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END", "CREATE TRIGGER operations_no_update BEFORE UPDATE ON operations BEGIN SELECT RAISE(ABORT,'receipts are permanent'); END", 'CREATE TABLE events( stream BLOB NOT NULL REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, operation TEXT NOT NULL, kind INTEGER NOT NULL, schema INTEGER NOT NULL, payload BLOB NOT NULL, digest BLOB NOT NULL, PRIMARY KEY(stream,sequence))', 'CREATE TABLE operations( stream BLOB NOT NULL REFERENCES streams(id), operation TEXT NOT NULL, request BLOB NOT NULL, head INTEGER NOT NULL, events INTEGER NOT NULL, reply BLOB NOT NULL, PRIMARY KEY(stream,operation))', 'CREATE TABLE outbox( entry INTEGER PRIMARY KEY AUTOINCREMENT, stream BLOB NOT NULL, operation TEXT NOT NULL, position INTEGER NOT NULL, payload BLOB NOT NULL, delivered INTEGER NOT NULL DEFAULT 0, UNIQUE(stream,operation,position), FOREIGN KEY(stream,operation) REFERENCES operations(stream,operation))', 'CREATE TABLE snapshots( stream BLOB PRIMARY KEY REFERENCES streams(id), sequence INTEGER NOT NULL, epoch INTEGER NOT NULL, schema INTEGER NOT NULL, state BLOB NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE TABLE streams( id BLOB PRIMARY KEY, epoch INTEGER NOT NULL, head INTEGER NOT NULL, digest BLOB NOT NULL ) WITHOUT ROWID', 'CREATE INDEX outbox_pending ON outbox(stream,entry) WHERE delivered=0' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
