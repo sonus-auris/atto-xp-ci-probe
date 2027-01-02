@@ -1,0 +1,15 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+define class Step as
+  pub let Option<Box> item;
+  constructor(int n) { self.item = Some(new Box(n)); }
+end
+define class Outer as
+  pub let Step step;
+  constructor(int n) { self.step = new Step(n); }
+end
+fnc size(Option<Box> o): int { return match o over on Some(b) -> b.n, on None -> 0 end; }
+fnc either(Result<Box, string> r): int { do match r over on Ok(b) -> { return b.n; } on Err(e) -> { return e eq "no" ? 1 : 2; } end }
+pub fnc main(): int { let Result<Box, string> r = Ok(new Box(21)); return either(r) + either(r); }

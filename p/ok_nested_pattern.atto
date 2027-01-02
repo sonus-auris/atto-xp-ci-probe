@@ -1,0 +1,15 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+define class Step as
+  pub let Option<Box> item;
+  constructor(int n) { self.item = Some(new Box(n)); }
+end
+define class Outer as
+  pub let Step step;
+  constructor(int n) { self.step = new Step(n); }
+end
+fnc size(Option<Box> o): int { return match o over on Some(b) -> b.n, on None -> 0 end; }
+fnc nested(Option<Result<Box, string>> o): int { do match o over on Some(Ok(b)) -> { return b.n; } on Some(Err(e)) -> { return 1; } on None -> { return 2; } end }
+pub fnc main(): int { let Option<Result<Box, string>> n = Some(Ok(new Box(21))); return nested(n) + nested(n); }

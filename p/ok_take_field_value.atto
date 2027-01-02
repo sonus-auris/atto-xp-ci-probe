@@ -1,0 +1,14 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+define class Step as
+  pub let Option<Box> item;
+  constructor(int n) { self.item = Some(new Box(n)); }
+end
+define class Outer as
+  pub let Step step;
+  constructor(int n) { self.step = new Step(n); }
+end
+fnc size(Option<Box> o): int { return match o over on Some(b) -> b.n, on None -> 0 end; }
+pub fnc main(): int { val Step step = new Step(42); return match take! step.item over on Some(x) -> x.n, on None -> 0 end; }
