@@ -1,0 +1,18 @@
+define class Box as
+  pub let int n;
+  pub let mut Array<int> xs;
+  constructor(int n) { self.n = n; self.xs = [n]; }
+  pub get(): int { return self.n; }
+end
+define class Two as
+  pub let Box a;
+  pub let Box b;
+  constructor() { self.a = new Box(1); self.b = new Box(2); }
+end
+fnc keep(rebind Box b): int { return b.n; }
+fnc look(Box b): int { return b.n; }
+fnc say(int n): void { stdio.println(to_string(n)); return; }
+fnc g(rebind Box b): int { defer say(b.n); return keep(take! b); }
+pub fnc main(): int {
+  return g(new Box(3));
+}
