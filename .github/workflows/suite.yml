@@ -10,7 +10,7 @@ jobs:
         part: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.cranelift, ref: 9f0e6774495adf3e395c35d9a255b1a2254864d3}
+        with: {repository: atto-lang/atto-source.cranelift, ref: ab2f5ac1f8866376dfd3cfb9172cd8d4d3a10932}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
@@ -23,4 +23,4 @@ jobs:
           exit $rc
   ownership:
     uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
-    with: {compilers: '["cranelift"]', ref: 9f0e6774495adf3e395c35d9a255b1a2254864d3, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
+    with: {compilers: '["cranelift"]', ref: ab2f5ac1f8866376dfd3cfb9172cd8d4d3a10932, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
