@@ -1,0 +1,10 @@
+// The same as a statement, with the arms in another order.
+fnc value(Result<Option<int>, string> r): int {
+  do match r over on Err(e) -> { return 2; } on Ok(None) -> { return 1; } on Ok(Some(v)) -> { return v; } end
+}
+pub fnc main(): int {
+  val Result<Option<int>, string> some = Ok(Some(39));
+  val Result<Option<int>, string> none = Ok(None);
+  val Result<Option<int>, string> err = Err("x");
+  return value(some) + value(none) + value(err);
+}

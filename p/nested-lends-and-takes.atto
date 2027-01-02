@@ -1,0 +1,19 @@
+// A nested arm lends the inner object, and with take! it moves it.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+fnc boxed(int n): Option<Result<Box, string>> {
+  if n == 0 do return None; fi
+  if n < 0 do return Some(Err("bad")); fi
+  return Some(Ok(new Box(n)));
+}
+fnc read(Option<Result<Box, string>> o): int {
+  do match o over on Some(Ok(b)) -> { return b.n; } on Some(Err(e)) -> { return 1; } on None -> { return 2; } end
+}
+pub fnc main(): int {
+  val o = boxed(14);
+  val int seen = read(o) + read(o);
+  do match take! o over on Some(Ok(b)) -> { return seen + keep(take! b); } on Some(Err(e)) -> { return 1; } on None -> { return 2; } end
+}

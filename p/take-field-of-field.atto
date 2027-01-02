@@ -1,0 +1,19 @@
+// take! a.b.c takes the value out, and the other fields can still be read.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+define class Inner as
+  pub let Option<Box> item;
+  constructor(rebind Box b) { self.item = Some(take! b); }
+end
+define class Outer as
+  pub let Inner inner;
+  pub let int count;
+  constructor(rebind Inner i) { self.inner = take! i; self.count = 1; }
+end
+pub fnc main(): int {
+  val outer = new Outer(new Inner(new Box(41)));
+  do match take! outer.inner.item over on Some(b) -> { return keep(take! b) + outer.count; } on None -> { return 1; } end
+}

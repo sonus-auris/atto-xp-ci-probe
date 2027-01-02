@@ -1,0 +1,11 @@
+// Must be refused. The same for Option.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+pub fnc main(): int {
+  stdio.println("ran");
+  val Option<Box> o = Some(new Box(42));
+  do match o over on Some(b) -> { return keep(take! b); } on None -> { return 1; } end
+}
