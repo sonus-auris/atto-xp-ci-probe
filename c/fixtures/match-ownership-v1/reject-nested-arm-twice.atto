@@ -1,0 +1,6 @@
+// Must be refused. The second Ok(None) can never run.
+pub fnc main(): int {
+  stdio.println("ran");
+  val Result<Option<int>, string> r = Ok(Some(42));
+  return match r over on Ok(Some(v)) -> v, on Ok(None) -> 1, on Ok(None) -> 3, on Err(e) -> 2 end;
+}

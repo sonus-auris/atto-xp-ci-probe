@@ -1,0 +1,13 @@
+// The same for Option.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+pub fnc main(): int {
+  val Option<Box> o = Some(new Box(21));
+  let int sum = 0;
+  do match o over on Some(b) -> { set sum <- sum + b.n; } on None -> { return 1; } end
+  do match o over on Some(b) -> { set sum <- sum + b.n; } on None -> { return 2; } end
+  return sum;
+}

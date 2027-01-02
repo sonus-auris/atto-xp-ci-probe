@@ -1,0 +1,16 @@
+// Must be refused. match x only lends, so an arm cannot take a part.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+define enum Shape as
+  Dot
+  Held: Box
+  Side: Option<int>
+end
+pub fnc main(): int {
+  stdio.println("ran");
+  val s = Shape.Held(new Box(42));
+  do match s over on Held(b) -> { return keep(take! b); } on Dot -> { return 1; } on Side(n) -> { return 2; } end
+}

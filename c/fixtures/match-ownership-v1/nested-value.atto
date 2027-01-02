@@ -1,0 +1,10 @@
+// A variant inside a variant, in a match that gives a value.
+fnc value(Result<Option<int>, string> r): int {
+  return match r over on Ok(Some(v)) -> v, on Ok(None) -> 1, on Err(e) -> 2 end;
+}
+pub fnc main(): int {
+  val Result<Option<int>, string> some = Ok(Some(39));
+  val Result<Option<int>, string> none = Ok(None);
+  val Result<Option<int>, string> err = Err("x");
+  return value(some) + value(none) + value(err);
+}

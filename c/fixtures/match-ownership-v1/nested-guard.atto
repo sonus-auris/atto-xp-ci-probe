@@ -1,0 +1,11 @@
+// An arm whose guard is false leaves its value to the next one.
+fnc value(Result<Option<int>, string> r): int {
+  return match r over on Ok(Some(v)) when v > 10 -> 30, on Ok(Some(v)) -> v, on _ -> 1 end;
+}
+pub fnc main(): int {
+  val Result<Option<int>, string> big = Ok(Some(11));
+  val Result<Option<int>, string> small = Ok(Some(10));
+  val Result<Option<int>, string> none = Ok(None);
+  val Result<Option<int>, string> err = Err("x");
+  return value(big) + value(small) + value(none) + value(err);
+}
