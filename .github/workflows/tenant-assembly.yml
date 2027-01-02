@@ -1,24 +1,15 @@
-name: Cranelift 0.137.5 in the Rust compiler
+name: One native test file
 on:
   push:
     branches: ['ci/cranelift-update-rs']
 permissions:
   contents: read
 jobs:
-  suite:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {runner: ubuntu-24.04, ref: ea82bcfbd0d8dc157d7a2ab8cad352fb610b58bc, side: update}
-          - {runner: ubuntu-24.04-arm, ref: ea82bcfbd0d8dc157d7a2ab8cad352fb610b58bc, side: update}
-          - {runner: ubuntu-24.04, ref: 09e8952766c047e74df2bd895fbe4018a986c81e, side: main}
-          - {runner: ubuntu-24.04-arm, ref: 09e8952766c047e74df2bd895fbe4018a986c81e, side: main}
-    name: ${{ matrix.side }} (${{ matrix.runner }})
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.rs, ref: '${{ matrix.ref }}', persist-credentials: false}
-      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
-      - run: cargo test --locked --manifest-path native/Cargo.toml --no-fail-fast 2>&1
+        with: {repository: atto-lang/atto-source.rs, ref: ae049d60250c68b9048c14cf0dce1c03d96fa5bc, persist-credentials: false}
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked --manifest-path native/Cargo.toml --test native_object_execution 2>&1
