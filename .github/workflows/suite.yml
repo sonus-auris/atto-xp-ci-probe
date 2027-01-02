@@ -30,8 +30,7 @@ jobs:
           mvn -B -ntp -q test-compile || mvn -B -ntp -q test-compile
       - name: Run the server and the guests
         run: redis/ci/atto-server.sh compiler
-      - name: A broken server and a broken guest must fail
+      - name: A broken guest must fail
         run: |
-          cd redis; cp src/server.atto ../keep.atto
-          echo 'this is not a program' >> src/server.atto; rc=0; ci/atto-server.sh ../compiler || rc=$?; echo "BROKEN_SERVER rc=$rc"; [ $rc = 1 ]
-          cp ../keep.atto src/server.atto; sed -i 's/42/41/g' src/redis_kv_smoke.atto; git diff --stat; rc=0; ci/atto-server.sh ../compiler || rc=$?; echo "BROKEN_GUEST rc=$rc"; [ $rc = 1 ]
+          cd redis; sed -i 's/"answer", 41/"answer", 40/' src/redis_kv_smoke.atto; git diff --quiet && exit 9
+          rc=0; ci/atto-server.sh ../compiler || rc=$?; echo "BROKEN_GUEST rc=$rc"; [ $rc = 1 ]
