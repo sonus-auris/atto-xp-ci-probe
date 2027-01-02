@@ -1,0 +1,26 @@
+name: steps
+on: push
+permissions:
+  contents: read
+jobs:
+  steps:
+    name: ${{ matrix.bug }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        bug: [none-1, none-2, none-3, alone, lost-means-no, forgets]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {path: probe, persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: 449341372f93edec1b7a084dd9b5823eadd97e71, path: log, persist-credentials: false}
+      - env:
+          BUG: ${{ matrix.bug }}
+        run: |
+          cd log; case $BUG in none-*) ;; *) bash ../probe/steps-wrong.sh $BUG;; esac
+          cd net; cargo test --locked --test steps --no-run
+          set +e
+          cargo test --locked --test steps -- --nocapture > out 2>&1; s=$?
+          grep -hE '^step|^test [nr]' out | sed "s/^/STEPS $BUG /"; grep -h -A3 'panicked at' out | sed "s/^/STEPS $BUG /"; echo "STEPS $BUG exit=$s"; case $BUG in none-*) exit $s;; esac
