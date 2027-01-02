@@ -1,0 +1,178 @@
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
+Preparing to unpack .../libsqlite3-dev_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../sqlite3_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking sqlite3 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../libsqlite3-0_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Selecting previously unselected package clang.
+Preparing to unpack .../clang_1%3a18.0-59~exp2_amd64.deb ...
+Unpacking clang (1:18.0-59~exp2) ...
+Setting up libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up clang (1:18.0-59~exp2) ...
+Setting up sqlite3 (3.45.1-1ubuntu2.15) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-unknown-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-pc-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-pc-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-pc-linux-gnu [-Woverride-module]
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 141 filtered out; finished in 14.30s
+warning: overriding the module target triple with x86_64-pc-linux-gnu [-Woverride-module]
+warning: overriding the module target triple with x86_64-pc-linux-gnu [-Woverride-module]
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 141 filtered out; finished in 14.48s
+test result: ok. 141 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 31.97s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 107.21s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.20s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 100.67s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.82s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.35s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.65s
+     Running tests/nominal_failed_unwrap.rs (nominal-compiler/target/debug/build/atto-llvm-aot/96cbee96bc270bfb/out/nominal_failed_unwrap-96cbee96bc270bfb)
+test a_catch_does_not_take_a_failed_expect ... ok
+test objects_survive_many_failed_unwraps ... ok
+test the_error_says_what_failed_and_cleanup_runs ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.40s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+test a_failed_replacement_leaves_the_field_in_place ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.37s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 377.54s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.61s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.30s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.66s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.68s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.23s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.43s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.72s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.16s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.78s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
