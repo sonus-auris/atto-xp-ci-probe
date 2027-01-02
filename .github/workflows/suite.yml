@@ -10,9 +10,9 @@ jobs:
         crate: [wasm, attoassembly, frontend/nominal_shared]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: 7fcae124f27a86a832a2d7fd172da2577a3a0767}
+        with: {repository: atto-lang/atto-source.rs, ref: ef7017717b3abadf20be5a89716bdd74e269c7aa}
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.llvm, ref: e51b871d365a9b2da2b0aa5dc8b695fca7f194e5, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
+        with: {repository: atto-lang/atto-source.llvm, ref: 2bfe019bbd1ae5c736debe2eecbe64fe9a021e8c, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
@@ -29,13 +29,13 @@ jobs:
           exit $rc
   ownership:
     uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
-    with: {compilers: '["rs-nominal"]', ref: 7fcae124f27a86a832a2d7fd172da2577a3a0767, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
+    with: {compilers: '["rs-nominal"]', ref: ef7017717b3abadf20be5a89716bdd74e269c7aa, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
   root:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: 7fcae124f27a86a832a2d7fd172da2577a3a0767, path: rs}
+        with: {repository: atto-lang/atto-source.rs, ref: ef7017717b3abadf20be5a89716bdd74e269c7aa, path: rs}
       - uses: actions/checkout@v4
         with: {repository: atto-lang/atto-common-source, path: common, fetch-depth: 0}
       - shell: bash
@@ -43,5 +43,5 @@ jobs:
           rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1; rustup default 1.99.1 >/dev/null 2>&1
           set +e; rc=0
           cargo run -q --manifest-path common/tools/atto-stdlib/Cargo.toml -- --compiler rs check --upstream common || { rc=1; echo "LIBRARY CHECK FAILED"; }
-          cd rs; cargo test --test shared_library_import > t.txt 2>&1 || { rc=1; grep -E -A15 '^error|panicked|failures:' t.txt | head -80; }
+          cd rs; cargo test --test shared_library_import --test shared_library_pack > t.txt 2>&1 || { rc=1; grep -E -A15 '^error|panicked|failures:' t.txt | head -80; }
           grep 'test result' t.txt; exit $rc
