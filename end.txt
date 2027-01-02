@@ -1,0 +1,258 @@
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
+Preparing to unpack .../libsqlite3-dev_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../sqlite3_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking sqlite3 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../libsqlite3-0_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Selecting previously unselected package clang.
+Preparing to unpack .../clang_1%3a18.0-59~exp2_amd64.deb ...
+Unpacking clang (1:18.0-59~exp2) ...
+Setting up libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up clang (1:18.0-59~exp2) ...
+Setting up sqlite3 (3.45.1-1ubuntu2.15) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+ok   tasks-v1/cancel-during-cleanup (2 runs)
+ok   tasks-v1/cancelled (2 runs)
+ok   tasks-v1/cleanup-tasks (2 runs)
+ok   tasks-v1/closed-channel (2 runs)
+ok   tasks-v1/controls-moved (1 runs)
+ok   tasks-v1/failed-alone (2 runs)
+ok   tasks-v1/cleanup-tasks-limit (1 runs)
+ok   tasks-v1/failures (2 runs)
+ok   tasks-v1/limit (1 runs)
+ok   tasks-v1/main-returns (2 runs)
+ok   tasks-v1/long-cleanup-in-function (1 runs)
+ok   tasks-v1/channels (2 runs)
+ok   tasks-v1/cooperate (2 runs)
+ok   tasks-v1/panicked (2 runs)
+ok   tasks-v1/nested (2 runs)
+ok   tasks-v1/returned-cancel (2 runs)
+ok   tasks-v1/returned-in-scope (2 runs)
+ok   tasks-v1/returned-failures (2 runs)
+ok   tasks-v1/stopped-cleanup-tasks (2 runs)
+ok   tasks-v1/returned (2 runs)
+ok   tasks-v1/stopped-during-cleanup (2 runs)
+ok   tasks-v1/stopped (2 runs)
+ok   tasks-v1/unobserved (2 runs)
+ok   tasks-v1/together (2 runs)
+ok   tasks-v1/values (2 runs)
+ok   tasks-v1/untyped-failures (2 runs)
+ok   tasks-v1/awaited-twice
+ok   tasks-v1/cancel-not-a-task
+ok   tasks-v1/changes-outer
+ok   tasks-v1/channel-without-type
+ok   tasks-v1/cooperate-not-susp
+ok   tasks-v1/future-has-no-controls
+ok   tasks-v1/handle-in-task
+ok   tasks-v1/untyped (2 runs)
+ok   tasks-v1/named-task-as-future
+ok   tasks-v1/not-susp
+ok   tasks-v1/returned-after-result
+ok   tasks-v1/returned-has-no-controls
+ok   tasks-v1/returned-in-list
+ok   tasks-v1/returned-in-record
+ok   tasks-v1/returned-inside-scope
+ok   tasks-v1/untyped-value
+ok   tasks-v1/untyped-wrong-type
+ok   tasks-v1/zero-sleep (2 runs)
+ok   tasks-v1/wrong-type
+ok   actor-pools-v1/limit (1 runs)
+ok   actor-pools-v1/none (1 runs)
+ok   actor-pools-v1/own-carrier (1 runs)
+ok   actor-pools-v1/many (3 runs)
+ok   actor-pools-v1/stopped-mail (2 runs)
+ok   tasks-v1/mixed (2 runs)
+ok   actor-pools-v1/shared-carrier (1 runs)
+ok   actor-pools-v1/stopped (2 runs)
+ok   actor-pools-v1/not-general
+ok   actor-pools-v1/untrusted
+ok   actor-pools-v1/task-own-carrier (1 runs)
+ok   enum-actors-v1/across_await (2 runs)
+ok   enum-actors-v1/actor_ref_payload (2 runs)
+ok   enum-actors-v1/declared_after (2 runs)
+ok   enum-actors-v1/double_payload (2 runs)
+ok   actor-pools-v1/task-shared-carrier (1 runs)
+ok   enum-actors-v1/init_argument (2 runs)
+ok   enum-actors-v1/isolated_actor (2 runs)
+ok   enum-actors-v1/nested (2 runs)
+ok   enum-actors-v1/read_gives_a_copy (2 runs)
+ok   enum-actors-v1/send_and_keep (2 runs)
+ok   enum-actors-v1/serial_actor (2 runs)
+ok   enum-actors-v1/state_and_match (2 runs)
+ok   enum-actors-v1/actor_ref_after_take
+ok   enum-actors-v1/array_in_init
+ok   enum-actors-v1/array_in_mail
+ok   enum-actors-v1/take_actor_ref (1 runs)
+ok   enum-actors-v1/array_payload
+ok   enum-actors-v1/class_payload
+ok   enum-actors-v1/field_is_fixed
+ok   enum-actors-v1/missing_case
+ok   enum-actors-v1/other_enum
+ok   enum-actors-v1/sent_after_take
+ok   enum-actors-v1/state_loan_escapes
+ok   enum-actors-v1/state_loan_in_an_arm
+ok   enum-actors-v1/take_ends_the_name (1 runs)
+ok   enum-actors-v1/state_taken
+ok   enum-actors-v1/used_after_take
+ok   enum-actors-v1/write_in_read
+ok   enum-actors-v1/write_outside
+ok   enum-actors-v1/wrong_mail
+ok   actor-pools-v1/restarts (2 runs)
+ok   protocol-actors-v1/failed_step (2 runs)
+ok   protocol-actors-v1/file_session (2 runs)
+ok   protocol-actors-v1/ended_after_a_catch (2 runs)
+ok   protocol-actors-v1/helpers (2 runs)
+ok   protocol-actors-v1/answer_ignored_in_match
+ok   protocol-actors-v1/answer_not_bound
+ok   protocol-actors-v1/two_conversations (2 runs)
+ok   protocol-actors-v1/answer_thrown_away
+ok   protocol-actors-v1/call_never_awaited
+ok   protocol-actors-v1/captured_by_a_function_value
+ok   protocol-actors-v1/checked_without_a_name
+ok   protocol-actors-v1/completed_too_early
+ok   protocol-actors-v1/copied
+ok   protocol-actors-v1/endless
+ok   protocol-actors-v1/error_checked_only
+ok   protocol-actors-v1/finished_in_a_loop
+ok   protocol-actors-v1/error_ignored
+ok   protocol-actors-v1/finished_in_one_branch
+ok   protocol-actors-v1/generated_name
+ok   protocol-actors-v1/with_arguments (2 runs)
+ok   protocol-actors-v1/given_to_a_function_that_ignores_it
+ok   protocol-actors-v1/given_to_a_generic_that_ignores_it
+ok   protocol-actors-v1/handle_of_another_state
+ok   protocol-actors-v1/handle_used_twice
+ok   protocol-actors-v1/header_differs
+ok   protocol-actors-v1/ignored_two_calls_away
+ok   protocol-actors-v1/kept_behind_an_alias
+ok   protocol-actors-v1/kept_in_a_channel
+ok   protocol-actors-v1/kept_in_a_field
+ok   protocol-actors-v1/kept_in_a_message
+ok   protocol-actors-v1/kept_in_a_pair
+ok   protocol-actors-v1/kept_in_actor_state
+ok   protocol-actors-v1/kept_in_an_array
+ok   protocol-actors-v1/kept_in_an_enum
+ok   protocol-actors-v1/kept_in_an_option
+ok   protocol-actors-v1/left_by_a_catch_block
+ok   protocol-actors-v1/left_by_a_caught_throw
+ok   protocol-actors-v1/left_by_a_failure
+ok   protocol-actors-v1/left_by_a_raise_in_a_try
+ok   protocol-actors-v1/left_by_an_early_return
+ok   protocol-actors-v1/left_by_an_error_no_clause_takes
+ok   protocol-actors-v1/left_by_break
+ok   protocol-actors-v1/left_by_return
+ok   protocol-actors-v1/left_by_throw
+ok   protocol-actors-v1/missing_handler
+ok   protocol-actors-v1/not_finished
+ok   protocol-actors-v1/only_lent
+ok   protocol-actors-v1/overwritten
+ok   protocol-actors-v1/overwritten_in_a_loop
+ok   protocol-actors-v1/public_actor_left_open
+ok   protocol-actors-v1/replaced_in_a_try
+ok   protocol-actors-v1/shared
+ok   protocol-actors-v1/step_after_the_end
+ok   protocol-actors-v1/step_not_awaited
+ok   protocol-actors-v1/step_too_early
+ok   protocol-actors-v1/terminal_not_completed
+ok   protocol-actors-v1/two_steps_for_one_message
+ok   protocol-actors-v1/unknown_protocol
+ok   protocol-actors-v1/unknown_state
+ok   protocol-actors-v1/unreachable_state
+ok   protocol-actors-v1/wrong_answer_type
+ok   task-scope-v1/actor-panicked (2 runs)
+ok   protocol-actors-v1/given_up (2 runs)
+ok   task-scope-v1/cancelled (2 runs)
+ok   task-scope-v1/actors (2 runs)
+ok   task-scope-v1/cleanup-scopes-main (2 runs)
+ok   task-scope-v1/cleanup-scopes (2 runs)
+ok   task-scope-v1/cleanup (2 runs)
+ok   task-scope-v1/nested (2 runs)
+ok   task-scope-v1/isolated (3 runs)
+ok   task-scope-v1/panicked (2 runs)
+ok   task-scope-v1/actor-stopped (2 runs)
+ok   task-scope-v1/not-caught (2 runs)
+ok   task-scope-v1/raised (2 runs)
+ok   task-scope-v1/capture-local
+ok   task-scope-v1/in-defer
+ok   task-scope-v1/not-susp
+ok   task-scope-v1/return-missing
+ok   task-scope-v1/supervise
+ok   task-scope-v1/stopped (2 runs)
+ok   expect-v1/failure_is_a_panic (1 runs)
+ok   task-scope-v1/waits (2 runs)
+ok   expect-v1/gives_the_value (1 runs)
+ok   expect-v1/helper_inside_an_expression (1 runs)
+ok   expect-v1/in_a_task (1 runs)
+ok   task-scope-v1/stops (2 runs)
+ok   expect-v1/in_an_actor (2 runs)
+ok   expect-v1/message_runs_once (1 runs)
+ok   expect-v1/message_takes_the_sum
+ok   expect-v1/with_a_number
+ok   expect-v1/none_is_a_panic (1 runs)
+ok   expect-v1/without_a_message
+ok   expect-v1/shows_a_number (1 runs)
+ok   expect-v1/shows_an_error_message (1 runs)
+ok   susp-function-values-v1/calls_itself (1 runs)
+ok   susp-function-values-v1/chosen (1 runs)
+ok   susp-function-values-v1/generic (1 runs)
+ok   susp-function-values-v1/in_an_array (1 runs)
+ok   susp-function-values-v1/in_tasks (1 runs)
+ok   susp-function-values-v1/kept (1 runs)
+ok   susp-function-values-v1/lambda (1 runs)
+ok   susp-function-values-v1/library_stream (1 runs)
+ok   susp-function-values-v1/named (1 runs)
+ok   susp-function-values-v1/many_waits (1 runs)
+ok   susp-function-values-v1/nested (1 runs)
+ok   susp-function-values-v1/never_made (1 runs)
+ok   susp-function-values-v1/ordinary_main (1 runs)
+ok   susp-function-values-v1/returns_a_future (1 runs)
+ok   susp-function-values-v1/spellings (1 runs)
+ok   susp-function-values-v1/await_in_ordinary_lambda
+ok   susp-function-values-v1/called_from_ordinary
+ok   susp-function-values-v1/local_of_the_other_kind
+ok   susp-function-values-v1/text_and_objects (1 runs)
+ok   susp-function-values-v1/starts_a_task (1 runs)
+ok   susp-function-values-v1/named_ordinary_for_susp
+ok   susp-function-values-v1/named_susp_for_ordinary
+ok   susp-function-values-v1/not_awaited
+ok   susp-function-values-v1/ordinary_for_susp
+ok   susp-function-values-v1/susp_before_int
+ok   susp-function-values-v1/susp_for_ordinary
+ok   susp-function-values-v1/void_and_trap (1 runs)
+ok   susp-function-values-v1/susp_twice
+ok   susp-function-values-v1/taken_while_it_runs
+ok   lambda-variables-v1/across_an_await (1 runs)
+ok   lambda-variables-v1/called_while_it_runs (1 runs)
+ok   lambda-variables-v1/a_task_reads_it (1 runs)
+ok   lambda-variables-v1/counter (1 runs)
+ok   lambda-variables-v1/in_a_field (1 runs)
+ok   lambda-variables-v1/inner_lambda_copies (1 runs)
+ok   lambda-variables-v1/every_copyable_type (1 runs)
+ok   lambda-variables-v1/loops_and_branches (1 runs)
+ok   lambda-variables-v1/a_parameter
+ok   lambda-variables-v1/a_val
+ok   lambda-variables-v1/an_object
+ok   lambda-variables-v1/made_twice_in_a_loop
+ok   lambda-variables-v1/only_lent
+ok   lambda-variables-v1/set_by_an_inner_lambda
+ok   lambda-variables-v1/two_lambdas
+ok   lambda-variables-v1/made_in_a_loop (1 runs)
+ok   lambda-variables-v1/set_again_outside (1 runs)
+ok   lambda-variables-v1/reads_when_lent (1 runs)
+ok   lambda-variables-v1/used_afterwards
+229 programs, 0 failed
