@@ -9,25 +9,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-26, macos-26-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.java, ref: 92e45f8b93fdc1b632a99e9151b06fd5d539f4c8, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.java, ref: 1ee7c72b174b7793f2f0ad01777dc169fc40cd07, persist-credentials: false}
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
       - name: File tests
-        run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,SharedLibraryImportTest,AttoLibrariesV1Test,RuntimePermissions*Test,AsyncNativeIo*Test,NativeIo*Test,OresFuture*Test' -Dsurefire.failIfNoSpecifiedTests=false test
+        run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,TypedCatchTest,ResultVoidSemanticsTest,SharedLibraryImportTest,AttoLibrariesV1Test,RuntimePermissions*Test,AsyncNativeIo*Test,NativeIo*Test,OresFuture*Test' -Dsurefire.failIfNoSpecifiedTests=false test
   suite:
     strategy:
       fail-fast: false
       matrix:
-        side: [branch, main]
+        side: [branch]
         part: [0, 1, 2, 3, 4, 5]
         include:
-          - {side: branch, ref: 92e45f8b93fdc1b632a99e9151b06fd5d539f4c8}
-          - {side: main, ref: 1ebf4dd5a5fda9da1bf2c646d51cc35f025c9787}
+          - {side: branch, ref: 1ee7c72b174b7793f2f0ad01777dc169fc40cd07}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
