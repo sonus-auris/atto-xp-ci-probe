@@ -13,11 +13,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.graal, ref: 11386d25896c9b10a48db44065c33dc1408a1002, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.graal, ref: ae06bea0d26fcdabdfc64b8f2dca74c048207a64, persist-credentials: false}
       - name: Together with graal 123
         run: |
           set -euo pipefail
-          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal 11386d25896c9b10a48db44065c33dc1408a1002 b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
+          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal ae06bea0d26fcdabdfc64b8f2dca74c048207a64 b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
           git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit b36e70debe473c1224a71ed4fecc17a0e067d303
           git log --oneline -1
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
