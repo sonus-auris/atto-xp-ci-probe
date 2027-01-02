@@ -1,0 +1,14 @@
+name: "claude-recv-java-2"
+on: { push: { branches: ["mirror/claude-recv-java-2"] } }
+permissions: { contents: read }
+jobs:
+  t:
+    name: "receiver tests"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.java, ref: "d023b16ca1d266702f1acbb2de6ead0c05959eab", persist-credentials: false }
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: { version: '25.3', java-version: '25', distribution: 'graalvm', cache: maven }
+      - run: mvn -B -ntp -q -Dores.runtime.carriers=native test -Dtest='AuditCall*Test,OutsideMethodTest,ReceiverReturnGuestTest,WritingLoop*Test,MethodReceiverLoanInArgumentsTest,Ownership*Test,Borrow*Test' -Dsurefire.failIfNoSpecifiedTests=false
