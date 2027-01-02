@@ -15,7 +15,41 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {repository: atto-lang/atto-source.graal, ref: 7243fb3ac73528ebeed680b96061ce41132ef438, persist-credentials: false}
+      - name: Together with graal 123
+        run: |
+          set -euo pipefail
+          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal 7243fb3ac73528ebeed680b96061ce41132ef438 b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
+          git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit b36e70debe473c1224a71ed4fecc17a0e067d303
+          git log --oneline -1
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
       - name: File tests
         run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,TypedCatchTest,ResultVoidSemanticsTest' -Dsurefire.failIfNoSpecifiedTests=false test
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [branch]
+        part: [0, 1, 2, 3, 4, 5]
+        include:
+          - {side: branch, ref: 7243fb3ac73528ebeed680b96061ce41132ef438}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.graal, ref: '${{ matrix.ref }}', persist-credentials: false}
+      - name: Together with graal 123
+        run: |
+          set -euo pipefail
+          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal 7243fb3ac73528ebeed680b96061ce41132ef438 b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
+          git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit b36e70debe473c1224a71ed4fecc17a0e067d303
+          git log --oneline -1
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
+      - name: Part ${{ matrix.part }} of the suite
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y --no-install-recommends z3 >/dev/null
+          mkdir -p target; node contracts/queue-delivery-v1/materialize-boundaries.mjs target/queue-lease-portable
+          tests=$(find src/test/java -name '*Test.java' | sort | awk -v p=${{ matrix.part }} 'NR%6==p {n=$0; sub(/.*\//,"",n); sub(/\.java$/,"",n); printf "%s%s", s, n; s=","}')
+          mvn -B -ntp -Dores.runtime.carriers=native -Dtest="$tests" -Dsurefire.failIfNoSpecifiedTests=false test
