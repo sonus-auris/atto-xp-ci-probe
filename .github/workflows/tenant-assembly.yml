@@ -17,8 +17,8 @@ jobs:
       - name: Together with graal 123
         run: |
           set -euo pipefail
-          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal ae06bea0d26fcdabdfc64b8f2dca74c048207a64 b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
-          git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit b36e70debe473c1224a71ed4fecc17a0e067d303
+          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal ae06bea0d26fcdabdfc64b8f2dca74c048207a64 c121dde3f270560f891e719b1cf0903274eff097 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal c121dde3f270560f891e719b1cf0903274eff097
+          git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit c121dde3f270560f891e719b1cf0903274eff097
           git log --oneline -1
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
