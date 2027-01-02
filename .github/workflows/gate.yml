@@ -1,0 +1,64 @@
+name: llvm-calls
+on: push
+permissions: {contents: read}
+env: {REF: 40d01a2d85cd7e99a5f3a6b4bc2e0536bc168a72}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.llvm, ref: 40d01a2d85cd7e99a5f3a6b4bc2e0536bc168a72, persist-credentials: false}
+      - run: |
+          cargo build --release --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: atto-llvm, path: nominal-compiler/target/release/atto-llvm}
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: {fail-fast: false, matrix: {part: [nominal-compiler, frontend/nominal_shared, frontend]}}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.llvm, ref: 40d01a2d85cd7e99a5f3a6b4bc2e0536bc168a72, persist-credentials: false}
+      - run: |
+          set -o pipefail
+          sudo apt-get update -qq; sudo apt-get install -y -qq clang libsqlite3-dev
+          cargo test --locked --no-fail-fast --manifest-path ${{ matrix.part }}/Cargo.toml 2>&1 | grep -E "^test result|FAILED|failed|panicked|^error|^warning|-->" | tail -150
+  run:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: program, sanitize: "", tests: event_sourced_program_v1}
+          - {name: program-san, sanitize: "address,undefined", tests: event_sourced_program_v1}
+          - {name: program-thread, sanitize: thread, tests: event_sourced_program_v1}
+          - {name: calls, sanitize: "address,undefined", tests: event_sourced_calls_v1}
+          - {name: calls-thread, sanitize: thread, tests: event_sourced_calls_v1}
+          - {name: old-san, sanitize: "address,undefined", tests: "event_sourced_transaction_v1 event_sourced_actor_v1_syntax event_sourced_service_v1 event_sourced_actor_v1"}
+          - {name: old, sanitize: "", tests: "event_sourced_transaction_v1 event_sourced_service_v1 event_sourced_actor_v1"}
+          - {name: threads, sanitize: "1", native: threads}
+          - {name: programs, sanitize: "1", native: programs}
+          - {name: saved, sanitize: "0", native: saved}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.llvm, ref: 40d01a2d85cd7e99a5f3a6b4bc2e0536bc168a72, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '24'}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: {name: atto-llvm, path: bin}
+      - env: {ES_SANITIZE: "${{ matrix.sanitize }}", SANITIZE: "${{ matrix.sanitize }}"}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq; sudo apt-get install -y -qq clang libsqlite3-dev
+          chmod +x bin/atto-llvm; export ATTO_LLVM="$PWD/bin/atto-llvm"
+          case "${{ matrix.native }}" in
+            threads) scripts/test-native-threads.sh "$ATTO_LLVM" "$RUNNER_TEMP/threads" ;;
+            programs) scripts/test-native-programs.sh "$ATTO_LLVM" "$RUNNER_TEMP/programs" tasks-v1 actor-pools-v1 enum-actors-v1 protocol-actors-v1 task-scope-v1 expect-v1 susp-function-values-v1 lambda-variables-v1 ;;
+            saved) ATTO_RUNTIME_OBJECTS="$RUNNER_TEMP/runtime" node tests/saved_actor_host_v1.mjs --compiler "$ATTO_LLVM" --sanitize 0
+                   ATTO_RUNTIME_OBJECTS="$RUNNER_TEMP/runtime" node tests/general_actor_upgrade_v1.mjs --compiler "$ATTO_LLVM" --sanitize 0 ;;
+            *) unset SANITIZE; for t in ${{ matrix.tests }}; do node --test tests/$t.test.mjs; done ;;
+          esac
