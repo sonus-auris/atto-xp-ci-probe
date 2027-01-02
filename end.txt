@@ -1,0 +1,49 @@
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
+Preparing to unpack .../libsqlite3-dev_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../sqlite3_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking sqlite3 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../libsqlite3-0_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Selecting previously unselected package clang.
+Preparing to unpack .../clang_1%3a18.0-59~exp2_amd64.deb ...
+Unpacking clang (1:18.0-59~exp2) ...
+Setting up libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up clang (1:18.0-59~exp2) ...
+Setting up sqlite3 (3.45.1-1ubuntu2.15) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+▶ transactions between journals
+  ✔ a transfer is done once, or not at all (25411.890728ms)
+  ✔ an operation ID is for one request, in every actor (25702.162792ms)
+  ✔ stopped at every step, and then another actor comes first (25842.296991ms)
+  ✔ a transfer that a program left open ends, although nobody asks for its actors (25861.508237ms)
+  ✔ an open transfer that cannot end now does not stop the others (725.248222ms)
+  ✔ many open transfers end, some at a time (1767.881748ms)
+  ✔ after a try that was given up, every actor still knows the operation ID (1302.756032ms)
+  ✔ a disk write that fails leaves no half transfer and no wrong answer (1210.682402ms)
+11 kills, 166 questions for 120 answers
+  ✔ several journals give the answers of one (2003.176196ms)
+  ✔ two programs, killed at random, and nothing is lost or done twice (869.027187ms)
+✔ transactions between journals (28180.372543ms)
+ℹ tests 10
+ℹ suites 1
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 28324.721581
