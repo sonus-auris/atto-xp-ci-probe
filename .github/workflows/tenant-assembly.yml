@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.rs, ref: 4c0244bbd272cb39aba9b781dfb2b6d6b6b64fcb, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.rs, ref: 22bb47eea919593009172e5dbab6206a971ee240, persist-credentials: false}
       - run: cargo test --locked --no-fail-fast --manifest-path nominal/wasm/Cargo.toml 2>&1
       - if: always()
         run: cargo test --locked --no-fail-fast --manifest-path nominal/frontend/nominal_shared/Cargo.toml 2>&1
@@ -22,9 +22,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.llvm, ref: 0574e22feb26f60a58e2f11db5836019f484bfee, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.llvm, ref: 34443f6918f37fc6c9c06ce9461cb2d490f13404, persist-credentials: false}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.rs, ref: 4c0244bbd272cb39aba9b781dfb2b6d6b6b64fcb, path: build/rs, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.rs, ref: 22bb47eea919593009172e5dbab6206a971ee240, path: build/rs, persist-credentials: false}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
       - run: |
           set -euo pipefail
