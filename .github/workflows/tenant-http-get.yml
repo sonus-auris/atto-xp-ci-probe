@@ -1,0 +1,21 @@
+name: Web calls of waiting actors
+on:
+  push:
+    branches: ['ci/tenant-http-get']
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.rs, ref: 5d92fe79ff6eb8e6cbf673abbab5043eae4a87e2, persist-credentials: false}
+      - run: rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+      - run: cargo +1.99.1 test --locked --no-fail-fast --manifest-path nominal/wasm/Cargo.toml 2>&1
+      - if: always()
+        run: cargo +1.99.1 clippy --locked --all-targets --manifest-path nominal/wasm/Cargo.toml -- -D warnings 2>&1
+      - if: always()
+        run: cargo +1.99.1 fmt --check --manifest-path nominal/wasm/Cargo.toml
+      - if: always()
+        run: cargo +1.99.1 test --locked --no-fail-fast --manifest-path nominal/frontend/nominal_shared/Cargo.toml 2>&1
