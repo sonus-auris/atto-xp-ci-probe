@@ -1,5 +1,5 @@
-name: claude-net-mail
-on: { push: { branches: ["mirror/claude-net-mail"] } }
+name: claude-net-arrow
+on: { push: { branches: ["mirror/claude-net-arrow"] } }
 permissions: { contents: read }
 jobs:
   suite:
@@ -10,9 +10,9 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - run: |
           git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.net.git
-          git fetch -q origin 9eb0ea68bfb8029aac0b5fe66b142623d407619d && git checkout -q --detach FETCH_HEAD; git log -1 --oneline
+          git fetch -q origin bcf90d91e327a2c5237793ca0db2e77923f3ee26 && git checkout -q --detach FETCH_HEAD; git log -1 --oneline
           rc=0; dotnet run --project verification/Ores.Net.Tests -c Release > "$RUNNER_TEMP/log" 2>&1 || rc=$?
-          grep -E "error CS|FAIL|ReceivedMail" "$RUNNER_TEMP/log" | sort -u | head -20 || true; tail -12 "$RUNNER_TEMP/log" | cut -c1-400; echo "NET_RC $rc"; exit $rc
+          grep -E "error CS|FAIL|refused:|expected |ArrowTests" "$RUNNER_TEMP/log" | sort -u | head -20 || true; tail -12 "$RUNNER_TEMP/log" | cut -c1-400; echo "NET_RC $rc"; exit $rc
   shared:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -21,6 +21,6 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - run: |
           git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.net.git
-          git fetch -q origin 9eb0ea68bfb8029aac0b5fe66b142623d407619d && git checkout -q --detach FETCH_HEAD
+          git fetch -q origin bcf90d91e327a2c5237793ca0db2e77923f3ee26 && git checkout -q --detach FETCH_HEAD
           dotnet build compiler/Ores.Net.Compiler -c Release -o ../c -v q --nologo; dotnet build runtime/Ores.Net.Runtime.Http -c Release -o ../r -v q --nologo
           ci/test-shared-programs.sh ../c ../r actor-pools-v1 tasks-v1 actor-tasks-v1 task-scope-v1 cleanup-v1 threads-v1 protocol-actors-v1 return-owner-v1 received-mail-v1 enum-actors-v1 enums-v1 if-forms-v1 files-v1 | grep -v '^ok'
