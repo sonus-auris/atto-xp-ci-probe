@@ -1,0 +1,36 @@
+name: step2
+on: push
+permissions: {contents: read}
+jobs:
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-common-source, ref: fd280d2408cac06d4c35ba7f003db12ffbacff0e, persist-credentials: false, fetch-depth: 0}
+      - run: |
+          set -euo pipefail
+          for t in stdlib_profiles stdlib_ownership_spelling virtual_members; do rustc --edition=2021 --test -D warnings tests/$t.rs -o /tmp/$t; /tmp/$t | tail -5; done
+          cargo test --locked --manifest-path tools/atto-stdlib/Cargo.toml 2>&1 | tail -30
+          cargo run --locked --manifest-path tools/atto-stdlib/Cargo.toml -- profile --backend llvm --upstream . --revision HEAD > /tmp/p.json
+          cargo test --locked --manifest-path tools/atto-guests/Cargo.toml 2>&1 | tail -30
+  calls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: 8e02f03f62556a487dd3de229bc057e751f92991, persist-credentials: false}
+      - run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo test --locked --test event_sourced_calls --test nominal_owning_enums --test shared_library_imports
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: 8e02f03f62556a487dd3de229bc057e751f92991, persist-credentials: false}
+      - run: |
+          set -o pipefail
+          cargo clippy --locked --all-targets 2>&1 | tail -15
+          cargo test --locked --no-fail-fast 2>&1 | grep -E "^test result|FAILED|failed|panicked|^error" | tail -150
