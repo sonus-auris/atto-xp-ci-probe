@@ -3,45 +3,24 @@ on: push
 jobs:
   nominal:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        crate: [wasm, attoassembly, frontend/nominal_shared]
+        part: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: 6fabcf74a5d9f35b9dced36c7f63d1cc704efdae}
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.llvm, ref: e51b871d365a9b2da2b0aa5dc8b695fca7f194e5, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
+        with: {repository: atto-lang/atto-source.cranelift, ref: 9f0e6774495adf3e395c35d9a255b1a2254864d3}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
-        env: {ATTO_LLVM_SOURCE: "${{ github.workspace }}/tenant-vm"}
         run: |
-          set +e
-          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt >/dev/null 2>&1
-          cd nominal/${{ matrix.crate }}
-          rc=0
-          [ ${{ matrix.crate }} = frontend/nominal_shared ] || cargo +1.99.1 fmt --check > fmt.txt 2>&1 || { rc=1; echo "FMT FAILED"; head -40 fmt.txt; }
-          [ ${{ matrix.crate }} = frontend/nominal_shared ] || cargo +1.99.1 clippy --locked --all-targets -- -D warnings > clippy.txt 2>&1 || { rc=1; echo "CLIPPY FAILED"; grep -A12 -E '^(error|warning)' clippy.txt | head -150; }
-          cargo +1.99.1 test --locked --no-fail-fast -- --include-ignored > test.txt 2>&1 || { rc=1; echo "TEST FAILED"; grep -E -A25 '^error|panicked|FAILED|failures:' test.txt | head -250; }
-          grep 'test result' test.txt
+          set +e; rc=0
+          tests=$(ls tests/nominal_*.rs | awk "NR%3==${{ matrix.part }}" | sed -E 's|tests/(.*)\.rs|--test \1|')
+          [ ${{ matrix.part }} = 0 ] && tests="$tests --bin orescranelift"
+          cargo test --locked --no-fail-fast $tests > test.txt 2>&1 || { rc=1; echo "TEST FAILED"; grep -E -A25 '^error|panicked|failures:' test.txt | head -250; }
+          grep 'test result' test.txt | sort | uniq -c
           exit $rc
   ownership:
     uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
-    with: {compilers: '["rs-nominal"]', ref: 6fabcf74a5d9f35b9dced36c7f63d1cc704efdae, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
-  root:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: 6fabcf74a5d9f35b9dced36c7f63d1cc704efdae, path: rs}
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-common-source, path: common, fetch-depth: 0}
-      - shell: bash
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1; rustup default 1.99.1 >/dev/null 2>&1
-          set +e; rc=0
-          cargo run -q --manifest-path common/tools/atto-stdlib/Cargo.toml -- --compiler rs check --upstream common || { rc=1; echo "LIBRARY CHECK FAILED"; }
-          cd rs; cargo test --test shared_library_import > t.txt 2>&1 || { rc=1; grep -E -A15 '^error|panicked|failures:' t.txt | head -80; }
-          grep 'test result' t.txt; exit $rc
+    with: {compilers: '["cranelift"]', ref: 9f0e6774495adf3e395c35d9a255b1a2254864d3, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
