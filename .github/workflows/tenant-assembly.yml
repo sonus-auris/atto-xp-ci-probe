@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.cranelift
-          ref: 1092f99e446c3fdd07a22aa0633a5152b7fc2f5d
+          ref: c877511ef4480ab9c95e5c97a06b5d08d0f3a6ff
           path: crt
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.cranelift
-          ref: 1092f99e446c3fdd07a22aa0633a5152b7fc2f5d
+          ref: c877511ef4480ab9c95e5c97a06b5d08d0f3a6ff
           persist-credentials: false
       - name: Run every test program of the compiler
         run: |
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.cranelift
-          ref: 1092f99e446c3fdd07a22aa0633a5152b7fc2f5d
+          ref: c877511ef4480ab9c95e5c97a06b5d08d0f3a6ff
           path: crt
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -89,5 +89,5 @@ jobs:
           cd common
           cargo build --release --locked --manifest-path tools/atto-guests/Cargo.toml
           guests=tools/atto-guests/target/release/atto-guests
-          "$guests" run --backend cranelift --compiler "$compiler" --revision 1092f99e446c3fdd07a22aa0633a5152b7fc2f5d --jobs 4 --timeout 120 --out "$RUNNER_TEMP/cranelift.tsv"
+          "$guests" run --backend cranelift --compiler "$compiler" --revision c877511ef4480ab9c95e5c97a06b5d08d0f3a6ff --jobs 4 --timeout 120 --out "$RUNNER_TEMP/cranelift.tsv"
           "$guests" gate --baseline contracts/stdlib-guests-v1/results/cranelift.tsv --results "$RUNNER_TEMP/cranelift.tsv"
