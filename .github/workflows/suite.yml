@@ -10,10 +10,13 @@ jobs:
         crate: [wasm, attoassembly]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: c56c94c553f9dbba734035b8363687e844e0a897}
+        with: {repository: atto-lang/atto-source.rs, ref: 494f6fe86862ab5c2ba68a15bbf6e734b57812b9}
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.llvm, ref: 1e0d6e03525b137d70c1904a8e5541f49bfb3d2a, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
+        env: {ATTO_LLVM_SOURCE: "${{ github.workspace }}/tenant-vm"}
         run: |
           set +e
           rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt >/dev/null 2>&1
@@ -24,3 +27,21 @@ jobs:
           cargo +1.99.1 test --locked --no-fail-fast -- --include-ignored > test.txt 2>&1 || { rc=1; echo "TEST FAILED"; grep -E -A25 '^error|panicked|FAILED|failures:' test.txt | head -250; }
           grep 'test result' test.txt
           exit $rc
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: here}
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.rs, ref: 494f6fe86862ab5c2ba68a15bbf6e734b57812b9, path: rs}
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.llvm, ref: 0770df3f619ba456467d5e24a727e2c5d3b479e5, path: ll, sparse-checkout: tests/fixtures}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22.16.0'}
+      - shell: bash
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1
+          (cd rs/nominal/wasm && cargo +1.99.1 build --locked --release -q 2>&1 | tail -20)
+          set +e
+          bash here/probe.sh $PWD/rs/nominal/wasm/target/release/atto-nominal-wasm $PWD/ll/tests/fixtures $PWD/rs/nominal/run.mjs
