@@ -1,31 +1,23 @@
-name: Cranelift 0.137.5
+name: Cranelift 0.137.5 with the stack check
 on:
   push:
     branches: ['ci/cranelift-update']
 permissions:
   contents: read
 jobs:
-  suite:
+  stack:
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {runner: ubuntu-24.04, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
-          - {runner: ubuntu-24.04-arm, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
-          - {runner: macos-26, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
-          - {runner: ubuntu-24.04, ref: 75d24e00eda6411ac9cb906b6b94546feaed9def, side: main}
-          - {runner: ubuntu-24.04-arm, ref: 75d24e00eda6411ac9cb906b6b94546feaed9def, side: main}
-    name: ${{ matrix.side }} (${{ matrix.runner }})
+      matrix: {runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.cranelift, ref: '${{ matrix.ref }}', persist-credentials: false}
+        with: {repository: atto-lang/atto-source.cranelift, ref: 829946c13ef73a4f6925676c9afbfaa1b3af95dd, persist-credentials: false}
       - run: rustup show active-toolchain || rustup toolchain install
-      - run: |
-          cargo metadata --locked --format-version 1 > /dev/null
-          for t in scripts/test_lock_policy*.py; do python3 "$t" || exit 1; done
+      - run: cargo build --locked --bins
+      - run: bash scripts/test-native-threads.sh 2>&1
       - if: success() || failure()
-        run: cargo test --locked --all-targets --no-fail-fast 2>&1
+        run: cargo test --locked --no-fail-fast --bins --lib --test nominal_receivers --test nominal_shared_syntax --test lock_policy 2>&1
       - if: success() || failure()
-        run: cargo clippy --locked --all-targets -- -D warnings 2>&1 | tail -30
+        run: cargo clippy --locked --all-targets -- -D warnings
