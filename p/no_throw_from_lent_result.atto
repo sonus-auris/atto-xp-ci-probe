@@ -1,0 +1,7 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc risky(int n): int { if n == 0 then throw! new Error("zero"); fi return n; }
+fnc f(int n): int { val attempt = trap! risky(n); match attempt over on Ok(v) -> { return v; } on Err(e) -> { throw! e; } end }
+pub fnc main(): int { return f(42); }
