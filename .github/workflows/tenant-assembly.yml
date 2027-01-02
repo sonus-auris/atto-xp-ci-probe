@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.java, ref: 044842001b6ad7d70df43fdd33e0aea9e7b33946, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.java, ref: b5cfffd04df776a6099cba15e176faa4771defaf, persist-credentials: false}
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
       - run: mvn -B -ntp -Pnative-aot -DskipTests package
