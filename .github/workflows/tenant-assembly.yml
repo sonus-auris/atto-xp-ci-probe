@@ -1,7 +1,7 @@
-name: Standard input in native Java executables
+name: Standard input in native Graal executables
 on:
   push:
-    branches: ['ci/java-native-stdin']
+    branches: ['ci/graal-native-stdin']
 permissions:
   contents: read
 jobs:
@@ -10,16 +10,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, ref: 661bdb62ab60b1e059012e37a5ca13c468452a57, fix: without}
-          - {runner: ubuntu-24.04, ref: 65b01cad2c5367fcec21834f4eacbf8881c10fba, fix: with}
-          - {runner: ubuntu-24.04-arm, ref: 65b01cad2c5367fcec21834f4eacbf8881c10fba, fix: with}
-          - {runner: macos-26, ref: 65b01cad2c5367fcec21834f4eacbf8881c10fba, fix: with}
+          - {runner: ubuntu-24.04, ref: 9110646813f45b1e2220177f4150a448f143e95d, fix: with}
+          - {runner: ubuntu-24.04-arm, ref: 9110646813f45b1e2220177f4150a448f143e95d, fix: with}
+          - {runner: macos-26, ref: 9110646813f45b1e2220177f4150a448f143e95d, fix: with}
     name: ${{ matrix.runner }} ${{ matrix.fix }} the fix
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.java, ref: '${{ matrix.ref }}', persist-credentials: false}
+        with: {repository: atto-lang/atto-source.graal, ref: '${{ matrix.ref }}', persist-credentials: false}
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
       - run: mvn -B -ntp -Pnative-aot -DskipTests package
@@ -32,3 +31,6 @@ jobs:
       - if: success() || failure()
         run: |
           mvn -B -ntp -Dtest=SharedFileProgramsTest -Datto.files.image=target/ores-aot test || { sed -n '/<failure/,/<.failure/p' target/surefire-reports/TEST-*SharedFileProgramsTest.xml | grep -v "^.at " | head -150; exit 1; }
+      - name: The same on the JVM
+        if: success() || failure()
+        run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,SourceStdinGuestTest,TypedCatchTest,ResultVoidSemanticsTest' -Dsurefire.failIfNoSpecifiedTests=false test
