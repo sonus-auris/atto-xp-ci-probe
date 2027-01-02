@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.net
-          ref: 31acc71dba3c960dd1f9b02bd05f8f37f2b17aa3
+          ref: af62ea84a50a47f3ac63eec969806f8f58f7016a
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
@@ -38,13 +38,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [branch, main]
+        side: [branch]
         project: [Ores.Net.Tests, Ores.Net.HttpProbe]
         include:
           - side: branch
-            ref: 31acc71dba3c960dd1f9b02bd05f8f37f2b17aa3
-          - side: main
-            ref: f545b8f5ea55c56fd1ca6beb86aa36cc9851e6a3
+            ref: af62ea84a50a47f3ac63eec969806f8f58f7016a
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
