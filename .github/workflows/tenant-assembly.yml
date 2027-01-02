@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.cranelift
-          ref: 5ee4339147dca1e7a7268dc49f2cef19b6744ab3
+          ref: 0cf02dd7525b7561522441f9c929f5879247560f
           persist-credentials: false
       - name: Run every test program of the compiler
         run: |
