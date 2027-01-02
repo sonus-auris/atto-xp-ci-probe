@@ -10,9 +10,9 @@ jobs:
         crate: [wasm, attoassembly, frontend/nominal_shared]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: aa0151e0c6e77c973efa4d3d7c92c5fd461102bd}
+        with: {repository: atto-lang/atto-source.rs, ref: 349e289b11081c19b3f7521d514f4509bdbd5dc3}
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.llvm, ref: 1f10d8c9c9769405737735fb53edcd194646c9aa, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
+        with: {repository: atto-lang/atto-source.llvm, ref: c9fcced8335fcd8cb204154f725b849a41d0b39b, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
@@ -28,14 +28,14 @@ jobs:
           grep 'test result' test.txt
           exit $rc
   ownership:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
-    with: {compilers: '["rs-nominal"]', ref: aa0151e0c6e77c973efa4d3d7c92c5fd461102bd, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@dc50358dde8ac506b84639f93a1a56436dca0422
+    with: {compilers: '["rs-nominal"]', ref: 349e289b11081c19b3f7521d514f4509bdbd5dc3, checker-ref: dc50358dde8ac506b84639f93a1a56436dca0422}
   root:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: aa0151e0c6e77c973efa4d3d7c92c5fd461102bd, path: rs}
+        with: {repository: atto-lang/atto-source.rs, ref: 349e289b11081c19b3f7521d514f4509bdbd5dc3, path: rs}
       - uses: actions/checkout@v4
         with: {repository: atto-lang/atto-common-source, path: common, fetch-depth: 0}
       - shell: bash
