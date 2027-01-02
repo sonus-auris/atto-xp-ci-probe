@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  SHA: 0d92c596d867503e751feff02fe6e5bba64c13ef
+  SHA: 24a27b626a228dd94918a90778b1148f620d0ff0
 jobs:
   test:
     strategy:
