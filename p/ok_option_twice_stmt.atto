@@ -1,0 +1,5 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+pub fnc main(): int { let Option<Box> r = Some(new Box(21)); let mut int sum = 0; do match r over on Some(b) -> { set sum <- sum + b.n; } on None -> { } end do match r over on Some(b) -> { set sum <- sum + b.n; } on None -> { } end return sum; }
