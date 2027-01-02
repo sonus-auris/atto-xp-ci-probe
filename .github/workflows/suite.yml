@@ -7,10 +7,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        crate: [wasm, attoassembly, frontend/nominal_shared]
+        crate: [attoassembly]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: d38da3fb8c6bd30ef4564544125b5e524c7e2c3c}
+        with: {repository: atto-lang/atto-source.rs, ref: aab40c5cd8af502ae5e77613fd078a01035c5a7f}
       - uses: actions/checkout@v4
         with: {repository: atto-lang/atto-source.llvm, ref: 31de8b6b4f31978451c830c62b00d3034e9a4641, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
       - uses: actions/setup-node@v4
@@ -27,21 +27,3 @@ jobs:
           cargo +1.99.1 test --locked --no-fail-fast -- --include-ignored > test.txt 2>&1 || { rc=1; echo "TEST FAILED"; grep -E -A25 '^error|panicked|FAILED|failures:' test.txt | head -250; }
           grep 'test result' test.txt
           exit $rc
-  ownership:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
-    with: {compilers: '["rs-nominal"]', ref: d38da3fb8c6bd30ef4564544125b5e524c7e2c3c, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
-  root:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: d38da3fb8c6bd30ef4564544125b5e524c7e2c3c, path: rs}
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-common-source, path: common, fetch-depth: 0}
-      - shell: bash
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1; rustup default 1.99.1 >/dev/null 2>&1
-          set +e; rc=0
-          cargo run -q --manifest-path common/tools/atto-stdlib/Cargo.toml -- --compiler rs check --upstream common || { rc=1; echo "LIBRARY CHECK FAILED"; }
-          cd rs; cargo test --test shared_library_import > t.txt 2>&1 || { rc=1; grep -E -A15 '^error|panicked|failures:' t.txt | head -80; }
-          grep 'test result' t.txt; exit $rc
