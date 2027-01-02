@@ -13,12 +13,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.llvm, ref: cb5fce33b50b43c33dc5d2d269542cbcdd952cef, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.llvm, ref: df90d9dc00beb809c270ba715911773494a72a54, persist-credentials: false}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake
       - run: |
           set -euo pipefail
           cmake -S tests/tenant-vm -B build/assembly -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DTENANT_VM_ASSEMBLY=ON
-          cmake --build build/assembly -j 4 --target tenant_vm_assembly_suite
+          cmake --build build/assembly -j 4 --target tenant_vm_assembly_suite tenant_vm_torn_start_test
           ctest --test-dir build/assembly --no-tests=error -V -R '^tenant_vm_assembly'
       - if: always()
         run: cargo test --locked --no-fail-fast --manifest-path tools/tenant-vm/lower-assembly/Cargo.toml 2>&1
