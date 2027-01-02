@@ -1,0 +1,332 @@
++ sudo apt-get update -q
++ sudo apt-get install -qy clang libsqlite3-dev
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
++ cd cl
++ cargo build -q --locked --bin orescranelift
+info: syncing channel updates for 1.99.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-10-15 for version 1.99.1 (58cf8f9c3 2026-10-13)
+info: downloading 5 components
+warn: the missing active toolchain `1.99.1-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
++ export ATTO_LLVM=/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/cl/target/debug/orescranelift ATTO_ACTOR_OUTPUT=.o TSAN_OPTIONS=halt_on_error=1
++ ATTO_LLVM=/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/cl/target/debug/orescranelift
++ ATTO_ACTOR_OUTPUT=.o
++ TSAN_OPTIONS=halt_on_error=1
++ case "nodes" in
++ cd ..
++ eventlog/capi/programs.sh llvm programs
+    Updating crates.io index
+    Updating git repository `https://github.com/atto-open-infra/atto-leases.rs.git`
+    Updating git repository `https://github.com/atto-cluster/atto-transport.git`
+    Updating git repository `https://github.com/atto-cluster/atto-consensus.git`
+    Updating git repository `https://github.com/atto-cluster/atto-wire.git`
+    Updating git repository `https://github.com/atto-cluster/atto-wire.git`
+    Updating git repository `https://github.com/atto-cluster/atto-discovery.git`
+    Updating git repository `https://github.com/atto-cluster/atto-messaging.git`
+    Updating git repository `https://github.com/atto-cluster/atto-node.git`
+    Updating git repository `https://github.com/atto-cluster/atto-registry.git`
+    Updating git repository `https://github.com/atto-cluster/atto-broker.git`
+    Updating git repository `https://github.com/atto-lang/atto-source.rust.git`
+    Updating git repository `https://github.com/atto-cluster/atto-streams.git`
+ Downloading crates ...
+  Downloaded hashlink v0.9.1
+  Downloaded crypto-common v0.1.7
+  Downloaded errno v0.3.15
+  Downloaded ahash v0.8.17
+  Downloaded jobserver v0.1.36
+  Downloaded getset v0.1.8
+  Downloaded cfg_aliases v0.2.2
+  Downloaded fallible-iterator v0.3.0
+  Downloaded digest v0.10.7
+  Downloaded rustls-pki-types v1.16.0
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded ctrlc v3.5.4
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded raft-proto v0.7.0
+  Downloaded shlex v2.0.1
+  Downloaded rustls-webpki v0.103.17
+  Downloaded getrandom v0.2.17
+  Downloaded memchr v2.8.4
+  Downloaded raft v0.7.0
+  Downloaded rand_core v0.6.4
+  Downloaded hashbrown v0.14.5
+  Downloaded aho-corasick v1.1.5
+  Downloaded serde_core v1.0.230
+  Downloaded crc32fast v1.5.6
+  Downloaded fxhash v0.2.1
+  Downloaded cpufeatures v0.2.17
+  Downloaded syn v2.0.119
+  Downloaded nix v0.32.0
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded block-buffer v0.10.4
+  Downloaded version_check v0.9.5
+  Downloaded quote v1.0.47
+  Downloaded sha2 v0.10.9
+  Downloaded subtle v2.6.1
+  Downloaded bitflags v2.13.4
+  Downloaded untrusted v0.9.0
+  Downloaded rustversion v1.0.23
+  Downloaded thiserror-impl v1.0.69
+  Downloaded pkg-config v0.3.34
+  Downloaded rand_chacha v0.3.1
+  Downloaded generic-array v0.14.7
+  Downloaded once_cell v1.21.4
+  Downloaded typenum v1.20.1
+  Downloaded erased-serde v0.3.31
+  Downloaded zeroize v1.9.2
+  Downloaded byteorder v1.5.1
+  Downloaded thiserror v1.0.69
+  Downloaded protobuf-codegen v2.28.0
+  Downloaded zstd v0.13.6
+  Downloaded slog v2.8.3
+  Downloaded smallvec v1.16.8
+  Downloaded unicode-ident v1.0.27
+  Downloaded zstd-safe v7.4.2
+  Downloaded anyhow v1.0.105
+  Downloaded proc-macro2 v1.0.113
+  Downloaded bytes v1.12.2
+  Downloaded protobuf v2.28.0
+  Downloaded rand v0.8.8
+  Downloaded serde v1.0.230
+  Downloaded regex v1.13.2
+  Downloaded rusqlite v0.32.1
+  Downloaded cc v1.16.0
+  Downloaded vcpkg v0.2.15
+  Downloaded zerocopy v0.8.66
+  Downloaded rustls v0.23.49
+  Downloaded regex-syntax v0.8.12
+  Downloaded rustix v1.1.7
+  Downloaded regex-automata v0.4.19
+  Downloaded zstd-sys v2.2.1+zstd.1.6.0
+  Downloaded libc v0.2.192
+  Downloaded ring v0.17.14
+  Downloaded linux-raw-sys v0.12.1
+  Downloaded libsqlite3-sys v0.30.1
+  Downloaded protobuf-build v0.14.1
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling version_check v0.9.5
+   Compiling zerocopy v0.8.66
+   Compiling pkg-config v0.3.34
+   Compiling once_cell v1.21.4
+   Compiling ahash v0.8.17
+   Compiling proc-macro2 v1.0.113
+   Compiling memchr v2.8.4
+   Compiling jobserver v0.1.36
+   Compiling bytes v1.12.2
+   Compiling cc v1.16.0
+   Compiling getrandom v0.2.17
+   Compiling protobuf v2.28.0
+   Compiling aho-corasick v1.1.5
+   Compiling bitflags v2.13.4
+   Compiling quote v1.0.47
+   Compiling vcpkg v0.2.15
+   Compiling unicode-ident v1.0.27
+   Compiling regex-syntax v0.8.12
+   Compiling ring v0.17.14
+   Compiling libsqlite3-sys v0.30.1
+   Compiling generic-array v0.14.7
+   Compiling zeroize v1.9.2
+   Compiling untrusted v0.9.0
+   Compiling rustversion v1.0.23
+   Compiling serde_core v1.0.230
+   Compiling rustls-pki-types v1.16.0
+   Compiling regex-automata v0.4.19
+   Compiling regex v1.13.2
+   Compiling protobuf-codegen v2.28.0
+   Compiling hashbrown v0.14.5
+   Compiling zstd-sys v2.2.1+zstd.1.6.0
+   Compiling serde v1.0.230
+   Compiling cfg_aliases v0.2.2
+   Compiling bitflags v1.3.2
+   Compiling typenum v1.20.1
+   Compiling rustls v0.23.49
+   Compiling protobuf-build v0.14.1
+   Compiling nix v0.32.0
+   Compiling hashlink v0.9.1
+   Compiling syn v2.0.119
+   Compiling smallvec v1.16.8
+   Compiling atto-wire v0.1.0 (https://github.com/atto-cluster/atto-wire.git?rev=aab6ab0dd1571da40d1ad1b95183947416786fa3#aab6ab0d)
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling fallible-iterator v0.3.0
+   Compiling subtle v2.6.1
+   Compiling slog v2.8.3
+   Compiling raft-proto v0.7.0
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_core v0.6.4
+   Compiling zstd-safe v7.4.2
+   Compiling thiserror v1.0.69
+   Compiling rand_chacha v0.3.1
+   Compiling erased-serde v0.3.31
+   Compiling thiserror-impl v1.0.69
+   Compiling rusqlite v0.32.1
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling atto-wire v0.1.0 (https://github.com/atto-cluster/atto-wire.git?rev=28f0783f0f97efb382ed46fd143a8f6f8358c1d5#28f0783f)
+   Compiling byteorder v1.5.1
+   Compiling crc32fast v1.5.6
+   Compiling fxhash v0.2.1
+   Compiling digest v0.10.7
+   Compiling atto-streams v0.1.0 (https://github.com/atto-cluster/atto-streams.git?rev=dd74f7ffd5b3206ce4c723a89416a273d6f80366#dd74f7ff)
+   Compiling rustls-webpki v0.103.17
+   Compiling ctrlc v3.5.4
+   Compiling rand v0.8.8
+   Compiling atto-broker v0.1.0 (https://github.com/atto-cluster/atto-broker.git?rev=dc87bff4b54b866a7b05a77638052f6c397b427d#dc87bff4)
+   Compiling getset v0.1.8
+   Compiling atto-rust v0.1.0 (https://github.com/atto-lang/atto-source.rust.git?rev=8e5bdc90a7e2914650b89ef15c829192f34913e5#8e5bdc90)
+   Compiling cpufeatures v0.2.17
+   Compiling atto-routing-core v0.1.0 (https://github.com/atto-cluster/atto-registry.git?rev=97e6c8f0e34c5777b2de2b34d053ca2af857ae5e#97e6c8f0)
+   Compiling atto-messaging v0.1.0 (https://github.com/atto-cluster/atto-messaging.git?rev=8d244c6119e0cef19f1d9e5eab4d573f7978d2e3#8d244c61)
+   Compiling atto-registry v0.1.0 (https://github.com/atto-cluster/atto-registry.git?rev=7a0f782e332d2f259325a8e6af1a49c6f84ea57f#7a0f782e)
+   Compiling raft v0.7.0
+   Compiling atto-registry v0.1.0 (https://github.com/atto-cluster/atto-registry.git?rev=97e6c8f0e34c5777b2de2b34d053ca2af857ae5e#97e6c8f0)
+   Compiling sha2 v0.10.9
+   Compiling zstd v0.13.6
+   Compiling atto-discovery v0.1.0 (https://github.com/atto-cluster/atto-discovery.git?rev=916f2c783e5aca4b502cc3dab85a383f89a38ea9#916f2c78)
+   Compiling atto-messaging v0.1.0 (https://github.com/atto-cluster/atto-messaging.git?rev=e63669b8b4f12e4e8b13d025b249219ff6333ba2#e63669b8)
+   Compiling rustix v1.1.7
+   Compiling atto-eventlog v0.1.0 (/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/eventlog)
+   Compiling atto-transport v0.1.0 (https://github.com/atto-cluster/atto-transport.git?rev=42e4d1dc8ec2fb158a16178f4ca4337b7fbe5b34#42e4d1dc)
+   Compiling atto-node v0.1.0 (https://github.com/atto-cluster/atto-node.git?rev=3759961b33cfb6eeb560bdfe2cca6db9fe5ef972#3759961b)
+   Compiling atto-transport v0.1.0 (https://github.com/atto-cluster/atto-transport.git?rev=e8660949dd3fa9291525d0571c396d0879f10ff6#e8660949)
+   Compiling atto-consensus v0.1.0 (https://github.com/atto-cluster/atto-consensus.git?rev=bce1794f62f1ab27ff126e9a1dd5471909c9cc55#bce1794f)
+   Compiling linux-raw-sys v0.12.1
+   Compiling atto-eventlog-raft v0.1.0 (/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/eventlog/raft)
+   Compiling atto-leases v0.1.0 (https://github.com/atto-open-infra/atto-leases.rs.git?rev=9b4096ac5ad89b0af76eb365875cfeb4b4b212c1#9b4096ac)
+   Compiling atto-eventlog-net v0.1.0 (/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/eventlog/net)
+   Compiling atto-eventlog-c v0.1.0 (/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/eventlog/capi)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 29.14s
+/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/programs/programs/transfers.out/native-cli
+/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/programs/programs/many.out/native-cli
+/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/programs/programs/waits.out/native-cli
++ cd eventlog/capi
++ ATTO_PROGRAMS=/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/programs
++ ATTO_CHAOS_SECONDS=120
++ ATTO_CHAOS_SEED=11
++ cargo test -q --locked --test programs -- --nocapture
+
+running 6 tests
+.seed 11
+to the end in 1.334688061s
+open after 2 kills
+.seed 11
+to the end in 2.417247163s
+.to the end in 686.811126ms
+to the end in 518.397554ms
+to the end in 684.839521ms
+to the end in 602.759442ms
+.to the end in 525.573037ms
+to the end in 469.616242ms
+to the end in 3.478607152s
+to the end in 489.663647ms
+to the end in 650.113318ms
+to the end in 517.726113ms
+to the end in 514.867952ms
+to the end in 654.886275ms
+to the end in 900.512224ms
+to the end in 713.69896ms
+to the end in 443.991371ms
+to the end in 1.176493129s
+to the end in 2.617625595s
+to the end in 499.465703ms
+to the end in 672.844833ms
+to the end in 485.23566ms
+to the end in 679.393481ms
+to the end in 464.962959ms
+to the end in 532.418817ms
+to the end in 773.272854ms
+to the end in 532.301123ms
+to the end in 1.329865033s
+to the end in 532.613005ms
+to the end in 761.017547ms
+to the end in 534.388637ms
+to the end in 671.612431ms
+to the end in 2.027048675s
+to the end in 468.205173ms
+to the end in 522.443057ms
+to the end in 4.504573536s
+to the end in 1.667176331s
+to the end in 1.022998352s
+to the end in 527.228269ms
+to the end in 591.718414ms
+to the end in 2.123261604s
+to the end in 3.584886249s
+to the end in 940.824222ms
+to the end in 498.787178ms
+to the end in 669.111765ms
+to the end in 1.875986046s
+to the end in 693.287054ms
+to the end in 492.776549ms
+test killed_programs_and_nodes_lose_and_repeat_nothing has been running for over 60 seconds
+to the end in 568.688082ms
+to the end in 793.475423ms
+to the end in 470.046925ms
+to the end in 1.008667843s
+to the end in 460.549923ms
+test the_same_with_transfers_between_two_groups has been running for over 60 seconds
+to the end in 497.936488ms
+to the end in 2.45513598s
+to the end in 490.723365ms
+to the end in 700.970334ms
+to the end in 695.537677ms
+to the end in 2.292173344s
+to the end in 6.598582887s
+to the end in 707.359831ms
+to the end in 2.556182352s
+to the end in 706.87538ms
+to the end in 508.706909ms
+to the end in 2.342316009s
+to the end in 1.759335207s
+to the end in 662.443465ms
+to the end in 500.838505ms
+to the end in 463.216106ms
+to the end in 2.207353218s
+to the end in 444.114495ms
+to the end in 679.744537ms
+to the end in 889.313354ms
+to the end in 487.749419ms
+to the end in 1.952677253s
+to the end in 541.950666ms
+to the end in 689.89771ms
+to the end in 754.067797ms
+to the end in 2.973963076s
+to the end in 490.226901ms
+to the end in 2.579127742s
+to the end in 524.810138ms
+to the end in 655.988878ms
+to the end in 1.04185212s
+to the end in 908.896952ms
+to the end in 968.557485ms
+to the end in 524.079795ms
+to the end in 914.370411ms
+to the end in 571.190469ms
+to the end in 659.452924ms
+to the end in 693.246683ms
+to the end in 2.153235937s
+to the end in 667.295787ms
+to the end in 824.065403ms
+to the end in 951.665601ms
+to the end in 503.896762ms
+to the end in 545.345753ms
+54 times to the end, 59 programs and 90 nodes killed
+.to the end in 871.612888ms
+to the end in 1.008796855s
+to the end in 627.10963ms
+to the end in 906.166486ms
+47 times to the end, 54 programs and 87 nodes killed
+.
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 127.43s
+
