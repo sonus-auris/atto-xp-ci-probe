@@ -2,11 +2,11 @@
 name: cranelift 1385 and llvm 2999
 on: { push: { branches: ['core-fnval-*'] } }
 permissions: { contents: read }
-env: { CL: dff9f191f414815afc901369623fbd7d3deb9d71, LL: 7cea981867ef002472ad1dbb5cfcdd38e52e3a23, CF: c255d6a150e07c892bf069d1525f541a85befb59, BC: f6092fb09329f3c785472b023281aabe2b4d8dea }
+env: { CL: 417930b1cce8bad6ed4ea5326a1d327dca85120a, LL: 1c5dce5fa2104dc30032bc1484e5c4e22273a404, CF: c255d6a150e07c892bf069d1525f541a85befb59, BC: f6092fb09329f3c785472b023281aabe2b4d8dea }
 defaults: { run: { shell: bash } }
 jobs:
   llvm:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm], part: [exceptions] } }
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm], part: [rust, programs, sanitize, exceptions, ownership, actors, actors-san] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -29,7 +29,7 @@ jobs:
       - name: Programs
         if: matrix.part == 'programs' || matrix.part == 'sanitize'
         env: { SANITIZE: "${{ matrix.part == 'sanitize' && '1' || '0' }}" }
-        run: cd ll && scripts/test-native-programs.sh nominal-compiler/target/debug/atto-llvm $RUNNER_TEMP/p tasks-v1 actor-pools-v1 actor-tasks-v1 enum-actors-v1 protocol-actors-v1 task-scope-v1 expect-v1 contracts-v1 taken-mail-v1 susp-function-values-v1 lambda-variables-v1 unwrap-v1
+        run: cd ll && scripts/test-native-programs.sh nominal-compiler/target/debug/atto-llvm $RUNNER_TEMP/p tasks-v1 actor-pools-v1 actor-tasks-v1 enum-actors-v1 protocol-actors-v1 task-scope-v1 expect-v1 contracts-v1 taken-mail-v1 susp-function-values-v1 lambda-variables-v1 unwrap-v1 if-forms-v1
       - name: Exception programs and the conformance suites
         if: matrix.part == 'exceptions'
         run: |
@@ -51,3 +51,16 @@ jobs:
       - name: Ownership programs
         if: matrix.part == 'ownership'
         run: TOOL=$PWD/ll/nominal-compiler/target/debug/atto-llvm bc/conformance/ownership-programs-v1/run.sh llvm-actors $PWD/ll $PWD/own --random 1 1000 2>&1 | tail -40; exit ${PIPESTATUS[0]}
+      - name: Live upgrades and saved actors
+        if: startsWith(matrix.part, 'actors')
+        env: { SAN: "${{ matrix.part == 'actors-san' && '1' || '0' }}" }
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq clang libsqlite3-dev > /dev/null; git clone -q --depth 1 https://github.com/atto-lang/atto-common-source.git _common; export C=$PWD/_common
+          cd ll; export ATTO_RUNTIME_OBJECTS=$RUNNER_TEMP/runtime; c="--compiler nominal-compiler/target/debug/atto-llvm --sanitize $SAN"; bad=0
+          t() { echo "== $*"; if "$@" > o.txt 2>&1; then echo "OK $(tail -1 o.txt | cut -c1-200)"; else bad=1; echo "BAD $*"; tail -40 o.txt; fi; }
+          for n in general_actor_upgrade_v1 actor_boundary_v1 general_actor_upgrade_trial_v1; do t node tests/$n.mjs $c; done
+          t node tests/general_actor_upgrade_rules_v1.mjs $c --common $C
+          t node tests/saved_actor_host_v1.mjs $c
+          for n in general_actor_heap_v1 loop_rounds_v1 general_actor_mailbox_v1 actor_events_v1 actor_events_upgrade_v1 actor_retirement_v1; do t node tests/$n.mjs $c; done
+          [ $SAN = 1 ] || t node tests/schedule_control_v1.mjs --compiler nominal-compiler/target/debug/atto-llvm
+          exit $bad
