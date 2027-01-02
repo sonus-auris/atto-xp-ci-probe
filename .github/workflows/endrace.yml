@@ -1,0 +1,25 @@
+name: self.end at program exit
+on: { push: { branches: ['ci/end-race-**'] } }
+permissions: { contents: read }
+jobs:
+  race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { sha: ["c070f16dd620c14bf9c973c3674ad0478f277289","ece09c425e8a9e2eaa294088167cda6d2c36e48e","d94dd5e6d1411376f81aadbb429debe7d07d3982"], part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.java, ref: '${{ matrix.sha }}', persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with: { distribution: graalvm, java-version: '25' }
+      - shell: bash
+        run: |
+          set +e -uo pipefail
+          f=src/test/java/dev/oreslang/ExtensionMethodsTest.java
+          perl -0pi -e 's/\@Test(\s+void actorsCallImportedExtensionsOnValuesButGainNoState)/\@org.junit.jupiter.api.RepeatedTest(300)$1/' $f
+          grep -q 'RepeatedTest(300)' $f || exit 1
+          for n in 1 2 3; do mvn -B -ntp -q test-compile 2>&1 | tail -20 && break; [ $n = 3 ] && exit 1; sleep 15; done
+          for k in $(seq 1 $((2*${{ matrix.part }}))); do (timeout 900 sh -c "while :; do :; done") & done
+          timeout 900 mvn -B -ntp -Dstyle.color=never -Dmaven.test.failure.ignore=true -Dtest='ExtensionMethodsTest#actorsCallImportedExtensionsOnValuesButGainNoState' surefire:test > mvn.log 2>&1
+          echo "RESULT ${{ matrix.sha }} $(grep -E 'Tests run:' mvn.log | tail -1)"
+          grep -hoE 'linked mailbox drain incomplete|linked actor carrier[a-z ]*' mvn.log | sort | uniq -c | sed 's/^/CAUSE /'
+          pkill -f "while :" ; grep -qE 'Tests run: 300' mvn.log || { tail -40 mvn.log; exit 1; }; exit 0
