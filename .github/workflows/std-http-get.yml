@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {repository: atto-lang/atto-source.cranelift, ref: '${{ env.COMPILER_COMMIT }}', persist-credentials: false}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.llvm, ref: 173e18dcfb374e1acde9ac9d2350fe2962ea166a, path: native, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.llvm, ref: a7e9d9c32cdf49abd165314c0d69f25710162312, path: native, persist-credentials: false}
       - run: |
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
