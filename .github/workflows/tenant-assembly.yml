@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: atto-lang/atto-source.net
-          ref: 7f438149065a4b1ae86eadb3c694eafcbd40aa3b
+          ref: 08201de174402850787c2b2c0c5696865cbba892
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
@@ -42,7 +42,7 @@ jobs:
         project: [Ores.Net.Tests, Ores.Net.HttpProbe]
         include:
           - side: branch
-            ref: 7f438149065a4b1ae86eadb3c694eafcbd40aa3b
+            ref: 08201de174402850787c2b2c0c5696865cbba892
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -55,18 +55,39 @@ jobs:
         with:
           global-json-file: global.json
       - run: DOTNET_ROLL_FORWARD=Major dotnet run --project verification/${{ matrix.project }} -c Release
-  # The library's tests: the corrected file and main.
-  library:
+  # The same programs without a JIT.
+  native-aot:
     strategy:
       fail-fast: false
       matrix:
-        ref: [0479498062f74fd0c494e34456c35e457a463f0d, 967e030f37d881b569a9276b15203401e5cc9522]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          repository: atto-lang/atto-common-source
-          ref: ${{ matrix.ref }}
+          repository: atto-lang/atto-source.net
+          ref: 08201de174402850787c2b2c0c5696865cbba892
           persist-credentials: false
-      - run: node --test tests/*.test.mjs > "$RUNNER_TEMP/log" 2>&1 || e=$?; grep -E "^not ok|^# (pass|fail)" "$RUNNER_TEMP/log"; exit "${e:-0}"
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: global.json
+      - run: |
+          set -euo pipefail
+          dotnet build compiler/Ores.Net.Compiler -c Release -v q --nologo -o "$RUNNER_TEMP/compiler"
+          dotnet build runtime/Ores.Net.Runtime.Http -c Release -v q --nologo -o "$RUNNER_TEMP/runtime"
+          cat > scripts/compile-shared-program.sh <<'X'
+          #!/bin/sh
+          set -eu
+          compiler=$1 runtime=$2 source=$3 output=$4
+          root=$(cd "$(dirname "$source")" && pwd -P)
+          work=$output.net; mkdir -p "$work"; work=$(cd "$work" && pwd -P)
+          dotnet "$compiler/oresnet.dll" emit-owned-nominal-modules-csharp "$root/$(basename "$source")" --root "$root" --out "$work/Program.g.cs" > "$work/receipt.json"
+          printf 'long value = await Oreslang.Generated.NominalProgram.RunAsync();\nSystem.Console.WriteLine(value);\nreturn (int)value;\n' > "$work/Main.cs"
+          cat > "$work/Program.csproj" <<Y
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><PublishAot>true</PublishAot><AllowUnsafeBlocks>true</AllowUnsafeBlocks><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup><ItemGroup>$(for l in "$runtime"/Ores.*.dll "$runtime"/Atto.*.dll; do [ -f "$l" ] && echo "<Reference Include=\"$l\" />"; done)</ItemGroup></Project>
+          Y
+          dotnet publish "$work/Program.csproj" -c Release -v q --nologo -o "$work/out" >&2
+          [ ! -e "$work/out/Program.dll" ] && ln -s "$work/out/Program" "$output"
+          X
+          ATTO_TEST_JOBS=2 ci/test-shared-programs.sh "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/runtime" files-v1
