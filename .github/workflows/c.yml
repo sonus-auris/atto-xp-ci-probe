@@ -1,0 +1,18 @@
+name: SuspendingFunctionValueTest repeated
+on: { push: { branches: ['ci/class-**'] } }
+permissions: { contents: read }
+jobs:
+  class:
+    strategy: { fail-fast: false, matrix: { sha: ["4eb93dd5bc69d5c1ea4a2b5e57b07d964a0fdf02"] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.java, ref: '${{ matrix.sha }}', persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with: { distribution: graalvm, java-version: '25' }
+      - shell: bash
+        run: |
+          set +e
+          for n in 1 2 3; do mvn -B -ntp -q test-compile 2>&1 | tail -5 && break; sleep 15; done
+          for n in $(seq 1); do mvn -B -ntp -Dstyle.color=never -Dmaven.test.failure.ignore=true -Dtest=SuspendingFunctionValueTest surefire:test > log 2>&1; echo "TIME $n $(grep -E '^.{0,8}Tests run:' log | tail -1)"; grep -E '^\[ERROR\]  ?[A-Z].*(:|»)' log | head -5; done
