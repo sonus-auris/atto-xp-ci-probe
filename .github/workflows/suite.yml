@@ -1,0 +1,80 @@
+name: llvm suite
+on: { push: { branches: ['ci/ll-suite-**'] } }
+permissions: { contents: read }
+env: { RUSTUP_TOOLCHAIN: 1.99.1, CARGO_PROFILE_TEST_DEBUG: 0, CARGO_PROFILE_DEV_DEBUG: 0 }
+jobs:
+  front-end:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 4533f3c991d95de5cdad04dc01e2abb744eb313f, persist-credentials: false }
+      - shell: bash
+        run: |
+          set +e; rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1; bad=0
+          python3 frontend/nominal_shared/tools/check_upstream_delta.py || bad=1
+          python3 tests/test_nominal_upstream_delta.py 2>&1 | tail -3; [ ${PIPESTATUS[0]} = 0 ] || bad=1
+          cargo test --locked --no-fail-fast --manifest-path frontend/nominal_shared/Cargo.toml > log 2>&1 || bad=1
+          grep -E '^error' -A8 log | head -60; grep -E '^test result:' log | sed 's/^/ROW front-end /'; grep -E '^test .* FAILED' log; grep -E -A6 'panicked at' log | head -60 | cut -c1-500; exit $bad
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 4533f3c991d95de5cdad04dc01e2abb744eb313f, persist-credentials: false }
+      - shell: bash
+        run: |
+          set +e -uo pipefail; rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1; sudo apt-get update -qq; sudo apt-get install -yqq clang libsqlite3-dev zlib1g-dev >/dev/null
+          cd nominal-compiler; cargo build --locked --bins 2>&1 | grep -E '^error' -A8 | head -40
+          cargo test --locked --no-run --message-format=json 2> build.err | jq -r 'select(.executable != null and .profile.test) | .executable' | sort -u > bins
+          echo "BINARIES $(wc -l < bins)"; grep -E '^error' -A8 build.err | head -60; [ -s bins ] || exit 1; ! grep -qE '^error' build.err || exit 1
+          bad=0; for b in $(awk 'NR % 4 == ${{ matrix.part }}' bins); do CARGO_MANIFEST_DIR=$PWD CARGO_TARGET_TMPDIR=$PWD/target/tmp timeout 1500 $b > log 2>&1; r=$?; n=$(basename $b | sed 's/-[0-9a-f]*$//'); grep -E '^test result:' log | sed "s/^/ROW $n rc=$r /"; if [ $r != 0 ]; then bad=1; grep -E '^test .* FAILED' log | sed "s/^/FAILED $n /"; grep -E -A8 'panicked at' log | head -80 | cut -c1-500; fi; done; exit $bad
+  programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { sanitize: ['0', '1', thread], half: [0, 1] } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 4533f3c991d95de5cdad04dc01e2abb744eb313f, persist-credentials: false }
+      - shell: bash
+        env: { SANITIZE: '${{ matrix.sanitize }}' }
+        run: |
+          set -euo pipefail; rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1; sudo apt-get update -qq; sudo apt-get install -yqq clang libsqlite3-dev >/dev/null
+          cargo build --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm 2>&1 | grep -E '^error|Finished' -A8
+          all=$(grep -h 'test-native-programs.sh nominal-compiler' .github/workflows/native-threads-v1.yml | grep -oE '[a-z0-9-]+-v1( |$)' | sort -u)
+          part=$(echo "$all" | awk 'NR % 2 == ${{ matrix.half }}'); echo "SUITES" $part
+          scripts/test-native-programs.sh nominal-compiler/target/debug/atto-llvm "$RUNNER_TEMP/programs" $part | grep -v '^ok'
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 4533f3c991d95de5cdad04dc01e2abb744eb313f, path: llvm, persist-credentials: false }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-common-source, ref: 5afc1066f93660204ba86e04d09229e82a8f04ae, path: common, persist-credentials: false }
+      - shell: bash
+        run: |
+          set -euo pipefail; rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1; sudo apt-get update -qq; sudo apt-get install -yqq clang libsqlite3-dev >/dev/null
+          cargo build --release --locked --manifest-path llvm/nominal-compiler/Cargo.toml --bin atto-llvm 2>&1 | grep -E '^error|Finished' -A6
+          cargo build --release --locked --manifest-path common/tools/atto-guests/Cargo.toml --target-dir "$RUNNER_TEMP/guests" 2>&1 | tail -1
+          compiler="env CC=clang ATTO_RUNTIME_OBJECTS=$RUNNER_TEMP/runtime sh $PWD/llvm/scripts/compile-nominal-aot.sh $PWD/llvm/nominal-compiler/target/release/atto-llvm"
+          cd common; g="$RUNNER_TEMP/guests/release/atto-guests"
+          $g run --backend cranelift --compiler "$compiler" --revision 4533f3c991d95de5cdad04dc01e2abb744eb313f --jobs 4 --timeout 120 --out "$RUNNER_TEMP/r.tsv" | tail -3 || true
+          echo "GUESTS $(awk -F'\t' '!/^#/{print $2}' "$RUNNER_TEMP/r.tsv" | sort | uniq -c | tr '\n' ' ')"
+          awk -F'\t' '!/^#/&&$2!="pass"{print "GUESTS",$1,$2,substr($3,1,200)}' "$RUNNER_TEMP/r.tsv"
+          $g gate --baseline contracts/stdlib-guests-v1/results/llvm-nominal.tsv --results "$RUNNER_TEMP/r.tsv" | sed 's/^/LIBRARY /'
+  node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.llvm, ref: 4533f3c991d95de5cdad04dc01e2abb744eb313f, fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: '24' }
+      - shell: bash
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -yqq clang llvm-dev libsqlite3-dev >/dev/null; rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1
+          cargo build --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm 2>&1 | grep -E '^error|Finished' -A8; set +e
+          node --test tests/*.test.mjs > log 2>&1; r=$?
+          grep -E '^(#|ℹ) (pass|fail) ' log | sed 's/^/NODE /'; grep -E '^(✖|not ok)' log | sed 's/ ([0-9.]*ms)//' | sort -u; grep -E '^ *(AssertionError|Error:|E_)' log | sort | uniq -c | head -20; exit $r
