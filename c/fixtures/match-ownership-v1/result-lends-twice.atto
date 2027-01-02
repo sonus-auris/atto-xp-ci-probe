@@ -1,0 +1,13 @@
+// The same for Result.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+fnc made(int n): Result<Box, string> { if n < 0 do return Err("bad"); fi return Ok(new Box(n)); }
+pub fnc main(): int {
+  val r = made(21);
+  val int a = match r over on Ok(b) -> b.n, on Err(e) -> 0 end;
+  val int b = match r over on Ok(v) -> v.n, on Err(e) -> 0 end;
+  return a + b;
+}

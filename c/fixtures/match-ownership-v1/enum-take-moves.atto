@@ -1,0 +1,16 @@
+// The enum owns the box, and match take! gives it to the arm.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+define enum Shape as
+  Dot
+  Held: Box
+  Side: Option<int>
+end
+pub fnc main(): int {
+  val b = new Box(42);
+  val s = Shape.Held(take! b);
+  do match take! s over on Held(got) -> { return keep(take! got); } on Dot -> { return 1; } on Side(n) -> { return 2; } end
+}

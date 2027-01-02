@@ -1,0 +1,12 @@
+// Must be refused. The same for Result.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+fnc made(int n): Result<Box, string> { if n < 0 do return Err("bad"); fi return Ok(new Box(n)); }
+pub fnc main(): int {
+  stdio.println("ran");
+  val r = made(42);
+  do match r over on Ok(b) -> { return keep(take! b); } on Err(e) -> { return 1; } end
+}

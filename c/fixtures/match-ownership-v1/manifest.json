@@ -1,0 +1,562 @@
+{
+  "schema": "atto.match-ownership.v1",
+  "contract": "https://github.com/atto-lang/atto-spec/blob/main/decisions/2027-01-01-enums-own-their-fields.md",
+  "contracts": [
+    "https://github.com/atto-lang/atto-spec/blob/main/decisions/2027-01-01-enums-own-their-fields.md",
+    "https://github.com/atto-lang/atto-spec/blob/main/decisions/2027-01-01-objects-in-lambdas.md"
+  ],
+  "status": "EXECUTED",
+  "backends": {
+    "java": {
+      "status": "EXECUTED_LOCAL",
+      "evidence": "evidence/match-ownership-v1-java-20270102.json"
+    },
+    "graal": {
+      "status": "EXECUTED_LOCAL",
+      "evidence": "evidence/match-ownership-v1-graal-20270102.json"
+    },
+    "net": {
+      "status": "EXECUTED_LOCAL",
+      "evidence": "evidence/match-ownership-v1-net-20270102.json"
+    },
+    "cranelift": {
+      "status": "EXECUTED_LOCAL",
+      "evidence": "evidence/match-ownership-v1-cranelift-20270102.json"
+    },
+    "llvm": {
+      "status": "EXECUTED_LOCAL",
+      "evidence": "evidence/match-ownership-v1-llvm-20270102.json"
+    }
+  },
+  "notes": "Who owns the parts of an enum, an Option or a Result in a match, and of an object whose field was taken. Three things are left out because the compilers differ and the decisions do not settle them: writing another field of an object after a take (LLVM and Cranelift refuse it), the other fields of a.b after take! a.b.c (.NET allows them), and a take while another field is lent (.NET allows it). Overlapping nested arms such as Some(1) and Some(n) in a value match are left out too: Java and Graal ask for `match first`. Run with bin/std-async-composition-v1.mjs --suite match-ownership-v1. before_guest_code: the program prints 'ran' first, so a rejection that reaches stdout came too late and fails.",
+  "requirements": {
+    "MO01": "Building a variant takes its fields",
+    "MO02": "match x lends: x can be read again after it",
+    "MO03": "match take! x, and a match on a new value, give the arm what it binds",
+    "MO04": "An arm of a plain match cannot take what it reads, and nothing reads x after match take! x",
+    "MO05": "A pattern can stand inside a pattern, with the same rules for lending and taking",
+    "MO06": "Every case of a nested pattern is covered once. An arm with a guard covers nothing",
+    "MO07": "take! a.b takes only that field. The other fields stay, and a is whole again once the field gets a new value. The taken field and the whole object cannot be used before that, on any path"
+  },
+  "cases": [
+    {
+      "source": "enum-lends-twice.atto",
+      "plan_ids": [
+        "MO02"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "enum-take-moves.atto",
+      "plan_ids": [
+        "MO01",
+        "MO03"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "field-set-again.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "fresh-value-moves.atto",
+      "plan_ids": [
+        "MO03"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "nested-guard.atto",
+      "plan_ids": [
+        "MO05"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "nested-in-enum.atto",
+      "plan_ids": [
+        "MO05"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "nested-lends-and-takes.atto",
+      "plan_ids": [
+        "MO02",
+        "MO03",
+        "MO05"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "nested-statement.atto",
+      "plan_ids": [
+        "MO05"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "nested-value.atto",
+      "plan_ids": [
+        "MO05"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "option-lends-twice.atto",
+      "plan_ids": [
+        "MO02"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "option-take-moves.atto",
+      "plan_ids": [
+        "MO03"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "result-lends-twice.atto",
+      "plan_ids": [
+        "MO02"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "result-take-moves.atto",
+      "plan_ids": [
+        "MO03"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "take-field-of-field.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 42
+    },
+    {
+      "source": "reject-field-of-field-used-after-take.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-used-after-build.atto",
+      "plan_ids": [
+        "MO01"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-nested-arm-twice.atto",
+      "plan_ids": [
+        "MO06"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_DUPLICATE",
+        "NET_NOMINAL_DUPLICATE",
+        "provably disjoint"
+      ]
+    },
+    {
+      "source": "reject-nested-case-missing.atto",
+      "plan_ids": [
+        "MO06"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_EXHAUSTIVE",
+        "NET_NOMINAL_EXHAUSTIVE",
+        "non-exhaustive match"
+      ]
+    },
+    {
+      "source": "reject-nested-guard-covers-nothing.atto",
+      "plan_ids": [
+        "MO06"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_EXHAUSTIVE",
+        "NET_NOMINAL_EXHAUSTIVE",
+        "non-exhaustive match"
+      ]
+    },
+    {
+      "source": "reject-nested-take-in-lending-match.atto",
+      "plan_ids": [
+        "MO04",
+        "MO05"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_BORROW",
+        "NET_NOMINAL_BORROW",
+        "NET_NOMINAL_OWNERSHIP",
+        "NET_NOMINAL_MOVED",
+        "E_MOVED"
+      ]
+    },
+    {
+      "source": "reject-take-field-of-lent.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVE_UNPROVEN",
+        "E_BORROW",
+        "field move requires exclusive disjoint owner projection",
+        "NET_NOMINAL_OWNERSHIP",
+        "NET_NOMINAL_BORROW"
+      ]
+    },
+    {
+      "source": "reject-take-in-enum-match.atto",
+      "plan_ids": [
+        "MO04"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_BORROW",
+        "NET_NOMINAL_BORROW",
+        "NET_NOMINAL_OWNERSHIP",
+        "NET_NOMINAL_MOVED",
+        "E_MOVED"
+      ]
+    },
+    {
+      "source": "reject-take-in-option-match.atto",
+      "plan_ids": [
+        "MO04"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_BORROW",
+        "NET_NOMINAL_BORROW",
+        "NET_NOMINAL_OWNERSHIP",
+        "NET_NOMINAL_MOVED",
+        "E_MOVED"
+      ]
+    },
+    {
+      "source": "reject-take-in-result-match.atto",
+      "plan_ids": [
+        "MO04"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_BORROW",
+        "NET_NOMINAL_BORROW",
+        "NET_NOMINAL_OWNERSHIP",
+        "NET_NOMINAL_MOVED",
+        "E_MOVED"
+      ]
+    },
+    {
+      "source": "reject-use-after-take.atto",
+      "plan_ids": [
+        "MO04"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "field-take-both.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 9
+    },
+    {
+      "source": "field-other-borrowed.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 14
+    },
+    {
+      "source": "field-match-other.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 9
+    },
+    {
+      "source": "field-branches-differ.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 5
+    },
+    {
+      "source": "field-loop-refill.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 6
+    },
+    {
+      "source": "field-loop-break.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 9
+    },
+    {
+      "source": "field-try-other.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 9
+    },
+    {
+      "source": "field-finally-other.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 9
+    },
+    {
+      "source": "field-refill-then-whole.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 5
+    },
+    {
+      "source": "field-match-arm-uses-other.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "exit",
+      "code": 10
+    },
+    {
+      "source": "reject-field-take-twice.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-whole-borrow.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-whole-take.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record",
+        "take requires an owner without any active loans"
+      ]
+    },
+    {
+      "source": "reject-field-after-branch.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-refill-one-branch.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-loop.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-loop-swap.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-catch.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-finally.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_MOVED",
+        "NET_NOMINAL_MOVED",
+        "use after field move",
+        "used after move",
+        "ownership join",
+        "moved record"
+      ]
+    },
+    {
+      "source": "reject-field-take-in-match.atto",
+      "plan_ids": [
+        "MO07"
+      ],
+      "expect": "fail",
+      "before_guest_code": true,
+      "text": [
+        "E_BORROW",
+        "NET_NOMINAL_BORROW",
+        "NET_NOMINAL_OWNERSHIP",
+        "NET_NOMINAL_MOVED",
+        "E_MOVED",
+        "field move requires exclusive disjoint owner projection"
+      ]
+    }
+  ]
+}

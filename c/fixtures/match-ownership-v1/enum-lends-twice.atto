@@ -1,0 +1,18 @@
+// match x only reads x, so x can be matched again.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+define enum Shape as
+  Dot
+  Held: Box
+  Side: Option<int>
+end
+fnc read(Shape s): int {
+  return match s over on Held(b) -> b.n, on Dot -> 0, on Side(n) -> 1 end;
+}
+pub fnc main(): int {
+  val s = Shape.Held(new Box(21));
+  return read(s) + read(s);
+}

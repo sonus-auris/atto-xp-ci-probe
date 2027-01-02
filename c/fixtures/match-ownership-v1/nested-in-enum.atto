@@ -1,0 +1,17 @@
+// The inner variants of a field of an enum.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+define enum Shape as
+  Dot
+  Held: Box
+  Side: Option<int>
+end
+fnc value(Shape s): int {
+  return match s over on Side(Some(n)) -> n, on Side(None) -> 2, on Dot -> 3, on Held(b) -> b.n end;
+}
+pub fnc main(): int {
+  return value(Shape.Side(Some(30))) + value(Shape.Side(None)) + value(Shape.Dot) + value(Shape.Held(new Box(7)));
+}

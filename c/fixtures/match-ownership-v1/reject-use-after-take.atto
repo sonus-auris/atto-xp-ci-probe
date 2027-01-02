@@ -1,0 +1,13 @@
+// Must be refused. The enum is gone after match take!.
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+fnc count(Option<Box> o): int { return match o over on Some(b) -> b.n, on None -> 0 end; }
+pub fnc main(): int {
+  stdio.println("ran");
+  val Option<Box> o = Some(new Box(42));
+  do match take! o over on Some(b) -> { keep(take! b); } on None -> { return 1; } end
+  return count(o);
+}

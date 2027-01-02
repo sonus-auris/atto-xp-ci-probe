@@ -1,0 +1,6 @@
+// Must be refused. Ok(None) has no arm.
+pub fnc main(): int {
+  stdio.println("ran");
+  val Result<Option<int>, string> r = Ok(Some(42));
+  return match r over on Ok(Some(v)) -> v, on Err(e) -> 2 end;
+}
