@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.rs, ref: 890a4e0a5f619684e12708004c5f9a2295041234, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.rs, ref: 665c1697cc688d960193a3b88fcf97a4d53acaaa, persist-credentials: false}
       - run: rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
       - run: cargo +1.99.1 test --locked --no-fail-fast --manifest-path nominal/wasm/Cargo.toml 2>&1
       - if: always()
