@@ -1,20 +1,31 @@
 name: suite
 on: push
+env: {SHA: eb6bee2314cf389bf636b50316a447fe80b255e2}
 jobs:
-  node:
-    runs-on: ubuntu-latest
-    strategy: {fail-fast: false, matrix: {shard: [1,2,3,4,5,6]}}
+  focus:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy: {fail-fast: false, matrix: {mode: [change, no-constructor-check]}}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-spec, ref: 25f0b3c78bcad59e92686f094cae59ca5572ed3d, fetch-depth: 0}
-      - uses: actions/setup-node@v4
-        with: {node-version: '22'}
-      - run: node --test --test-shard=${{ matrix.shard }}/6 tests/*.test.mjs
-  lint:
-    runs-on: ubuntu-latest
+        with: {repository: atto-lang/atto-source.java, ref: eb6bee2314cf389bf636b50316a447fe80b255e2, fetch-depth: 0}
+      - run: |
+          export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
+          [ ${{ matrix.mode }} = change ] || git checkout -q eb6bee2314cf389bf636b50316a447fe80b255e2^ -- src/main/java/dev/oreslang/runtime/CapabilityChecker.java
+          mvn -B -ntp -q test -Dtest='ActorFileClassesTest,ObjectMailGuestTest,ActorMailTypeContractTest,ActorDeclarationLexicalBoundaryTest,AttoActorMigrationBlockTest,ActorHierarchyAdmissionTest,EnumActorsGuestTest,ActorFunctionsAndFinallyTest,CapabilityChecker*' -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | grep -a -v '^\s*at ' | tail -150
+          exit ${PIPESTATUS[0]}
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: {fail-fast: false, matrix: {part: [0,1,2,3,4,5,6,7,8,9]}}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-spec, ref: 25f0b3c78bcad59e92686f094cae59ca5572ed3d}
-      - run: cargo test --locked --offline --manifest-path tools/spec-lint/Cargo.toml
-      - run: cargo run --locked --offline --quiet --manifest-path tools/spec-lint/Cargo.toml -- .
-      - run: node tools/validate_ownership_lifetimes.mjs && node --test tools/ownership_registry_negative.test.mjs
+        with: {repository: atto-lang/atto-source.java, ref: eb6bee2314cf389bf636b50316a447fe80b255e2, fetch-depth: 0}
+      - run: |
+          export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
+          mvn -B -ntp -q test-compile
+          # Test class names as surefire sees them, divided over ten jobs.
+          (cd target/test-classes && find . -name '*.class' ! -name '*$*' | grep -E '/(Test[^/]*|[^/]*Test|[^/]*Tests|[^/]*TestCase)\.class$' | sed 's,^\./,,; s,\.class$,.java,' | sort) > all.txt
+          awk 'NR % 10 == ${{ matrix.part }}' all.txt > $RUNNER_TEMP/part.txt; echo "ALL $(wc -l < all.txt) PART $(wc -l < $RUNNER_TEMP/part.txt)"; rm all.txt
+          mvn -B -ntp surefire:test -Dsurefire.includesFile=$RUNNER_TEMP/part.txt > log.txt 2>&1; rc=$?
+          grep -a -E 'Tests run:.*(Fail|Err)' log.txt | tail -1; grep -a -E '^\[ERROR\]' log.txt | cut -c1-400 | head -80; echo "RC $rc"; exit $rc
