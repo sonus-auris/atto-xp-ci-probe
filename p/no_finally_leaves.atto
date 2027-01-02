@@ -1,0 +1,28 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+  pub get(): int { return self.n; }
+end
+define class Inner as
+  pub let Option<Box> item;
+  pub let mut Box other;
+  pub let int count;
+  constructor(int n) { self.item = Some(new Box(n)); self.other = new Box(n + 1); self.count = 1; }
+  pub sum(): int { return self.count; }
+end
+define class Outer as
+  pub val Inner inner;
+  pub let Box side;
+  pub let int count;
+  constructor(int n) { self.inner = new Inner(n); self.side = new Box(n + 2); self.count = 7; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+fnc look(Box b): int { return b.n; }
+fnc whole(rebind Inner i): int { return i.count; }
+fnc size(Inner i): int { return i.count; }
+fnc open(rebind Option<Box> b): int { return match take! b over on Some(x) -> x.n, on None -> 0 end; }
+fnc flag(): bool { return true; }
+pub fnc main(): int {
+val inner = new Inner(4);
+let int a = 0; try { if flag() { return keep(take! inner.other); } } finally { set a <- a + inner.other.n; } return a;
+}
