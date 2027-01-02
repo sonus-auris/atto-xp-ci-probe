@@ -1,0 +1,11 @@
+name: cranelift lint 883fbf64f192228124f0b3dea777a8200be7577d
+on: { push: { branches: ['ci/cl-lint-**'] } }
+permissions: { contents: read }
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.cranelift, ref: 883fbf64f192228124f0b3dea777a8200be7577d, persist-credentials: false }
+      - run: rustup component add rustfmt clippy && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings
