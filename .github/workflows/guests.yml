@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: { persist-credentials: false }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with: { repository: atto-lang/atto-source.rs, ref: 43c436b11aba2c33764658aa8a2267ac1adb7f87, path: rs, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.rs, ref: e8270266a355e9efb0afbf6a0fe1dc68ef992263, path: rs, persist-credentials: false }
       - run: |
           set -eu
           cargo build --locked --release --bin attoc --manifest-path rs/Cargo.toml 2>&1 | tail -2
