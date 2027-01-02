@@ -1,0 +1,21 @@
+name: repeat one test
+on: { push: { branches: ["mirror/core-java-repeat"] } }
+permissions: { contents: read }
+jobs:
+  repeat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { sha: [70445b47d2c25a403d02abf3ef6c7c45ce4fba9f, 0c703c1d8d534bb59bad09189b71d43bdabb3bc8] } }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: atto-lang/atto-source.java, ref: '${{ matrix.sha }}', persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with: { distribution: graalvm, java-version: '25' }
+      - shell: bash
+        run: |
+          set +e
+          sed -i '/void actorsCallImportedExtensionsOnValuesButGainNoState/{x;s/.*//;x}' src/test/java/dev/oreslang/ExtensionMethodsTest.java
+          perl -0pi -e 's/\@Test\s+void actorsCallImportedExtensionsOnValuesButGainNoState/\@org.junit.jupiter.api.RepeatedTest(400)\n    void actorsCallImportedExtensionsOnValuesButGainNoState/' src/test/java/dev/oreslang/ExtensionMethodsTest.java
+          mvn -B -ntp -q test-compile 2>&1 | tail -5
+          for c in 1 2 3 4; do stress=$((c*2)); for k in $(seq 1 $stress); do (timeout 60 sh -c 'while :; do :; done') & done
+            timeout 150 mvn -B -ntp -Dstyle.color=never -Dmaven.test.failure.ignore=true -Dtest='ExtensionMethodsTest#actorsCall*' surefire:test 2>&1 | grep -E 'Tests run:.*Fail|drain incomplete' | sed 's/ActorId.*//' | sort | uniq -c | tail -4 | sed "s/^/REPEAT ${{ matrix.sha }} load $stress /"; done; exit 0
