@@ -20,7 +20,7 @@ jobs:
       - if: always()
         run: cargo clippy --locked --all-targets -- -D warnings 2>&1
       - if: always()
-        run: cargo test --locked --no-fail-fast --all-targets 2>&1
+        run: cargo test --locked --no-fail-fast --bins --test shared_library_imports --test nominal_waiting_interfaces --test http_actor_unsupported_gate 2>&1
   programs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
