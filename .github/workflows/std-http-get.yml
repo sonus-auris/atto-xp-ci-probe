@@ -1,0 +1,36 @@
+name: http.get in the Cranelift checker
+on:
+  push:
+    branches: ['ci/std-http-get']
+permissions:
+  contents: read
+env:
+  COMPILER_COMMIT: 51a358d500ce0f1dba3efc2926bbf58a77be30ba
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: '${{ env.COMPILER_COMMIT }}', persist-credentials: false}
+      - run: rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt
+      - run: cargo fmt --check
+      - if: always()
+        run: cargo test --locked --no-fail-fast --test shared_library_imports 2>&1
+      - if: always()
+        run: cargo clippy --locked --all-targets -- -D warnings 2>&1
+      - if: always()
+        run: cargo test --locked --no-fail-fast --all-targets 2>&1
+  programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: '${{ env.COMPILER_COMMIT }}', persist-credentials: false}
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.llvm, ref: 173e18dcfb374e1acde9ac9d2350fe2962ea166a, path: native, persist-credentials: false}
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq libsqlite3-dev
+          cargo build --locked --bin attoc-cranelift
+          ATTO_LLVM_ROOT="$PWD/native" scripts/test-native-programs.sh target/debug/attoc-cranelift "$RUNNER_TEMP/programs" tasks-v1 protocol-actors-v1 files-v1 env-v1
