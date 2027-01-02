@@ -10,7 +10,7 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - run: |
           git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.net.git
-          git fetch -q origin bcf90d91e327a2c5237793ca0db2e77923f3ee26 && git checkout -q --detach FETCH_HEAD; git log -1 --oneline
+          git fetch -q origin b3355d005d7601598c70c9344bc278f16777542b && git checkout -q --detach FETCH_HEAD; git log -1 --oneline
           rc=0; dotnet run --project verification/Ores.Net.Tests -c Release > "$RUNNER_TEMP/log" 2>&1 || rc=$?
           grep -E "error CS|FAIL|refused:|expected |ArrowTests" "$RUNNER_TEMP/log" | sort -u | head -20 || true; tail -12 "$RUNNER_TEMP/log" | cut -c1-400; echo "NET_RC $rc"; exit $rc
   shared:
@@ -21,6 +21,9 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - run: |
           git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.net.git
-          git fetch -q origin bcf90d91e327a2c5237793ca0db2e77923f3ee26 && git checkout -q --detach FETCH_HEAD
+          git fetch -q origin b3355d005d7601598c70c9344bc278f16777542b && git checkout -q --detach FETCH_HEAD
           dotnet build compiler/Ores.Net.Compiler -c Release -o ../c -v q --nologo; dotnet build runtime/Ores.Net.Runtime.Http -c Release -o ../r -v q --nologo
           ci/test-shared-programs.sh ../c ../r actor-pools-v1 tasks-v1 actor-tasks-v1 task-scope-v1 cleanup-v1 threads-v1 protocol-actors-v1 return-owner-v1 received-mail-v1 enum-actors-v1 enums-v1 if-forms-v1 files-v1 | grep -v '^ok'
+  ownership:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@ffb02b594d198c2bc9b9a5fa3912a8a326ce1f99
+    with: { compilers: '["net"]', ref: b3355d005d7601598c70c9344bc278f16777542b, checker-ref: ffb02b594d198c2bc9b9a5fa3912a8a326ce1f99 }
