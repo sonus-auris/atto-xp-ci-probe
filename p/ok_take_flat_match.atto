@@ -1,0 +1,14 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+define class Inner as
+  pub let Option<Box> item;
+  pub let int count;
+  constructor(rebind Box b) { self.item = Some(take! b); self.count = 1; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+pub fnc main(): int {
+  val inner = new Inner(new Box(41));
+  do match take! inner.item over on Some(b) -> { return keep(take! b) + inner.count; } on None -> { return 1; } end
+}

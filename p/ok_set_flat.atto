@@ -1,0 +1,18 @@
+define class Box as
+  pub let int n;
+  constructor(int n) { self.n = n; }
+end
+define class Inner as
+  pub let Option<Box> item;
+  pub let int count;
+  constructor(rebind Box b) { self.item = Some(take! b); self.count = 1; }
+end
+fnc keep(rebind Box b): int { return b.n; }
+pub fnc main(): int {
+  val inner = new Inner(new Box(20));
+  val first = take! inner.item;
+  set inner.item <- Some(new Box(22));
+  val int a = match first over on Some(b) -> b.n, on None -> 0 end;
+  val int b = match inner.item over on Some(c) -> c.n, on None -> 0 end;
+  return a + b;
+}
