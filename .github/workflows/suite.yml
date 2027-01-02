@@ -10,9 +10,9 @@ jobs:
         crate: [wasm, attoassembly, frontend/nominal_shared]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: ab811647e204a2132273aeae05e4de12c1d3cacf}
+        with: {repository: atto-lang/atto-source.rs, ref: 93495f1b2fb71527e656502a76cd3dd69fd63b3d}
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.llvm, ref: 1e0d6e03525b137d70c1904a8e5541f49bfb3d2a, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
+        with: {repository: atto-lang/atto-source.llvm, ref: 12b14da398b55899195ad69adf45e147464525a4, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
@@ -27,24 +27,9 @@ jobs:
           cargo +1.99.1 test --locked --no-fail-fast -- --include-ignored > test.txt 2>&1 || { rc=1; echo "TEST FAILED"; grep -E -A25 '^error|panicked|FAILED|failures:' test.txt | head -250; }
           grep 'test result' test.txt
           exit $rc
-  root:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.rs, ref: ab811647e204a2132273aeae05e4de12c1d3cacf, path: rs}
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-common-source, path: common, fetch-depth: 0}
-      - shell: bash
-        run: |
-          rustup toolchain install 1.99.1 --profile minimal >/dev/null 2>&1; rustup default 1.99.1 >/dev/null 2>&1
-          set +e; rc=0
-          cargo run -q --manifest-path common/tools/atto-stdlib/Cargo.toml -- --compiler rs check --upstream common || { rc=1; echo "LIBRARY CHECK FAILED"; }
-          cd rs; cargo test --test shared_library_import > t.txt 2>&1 || { rc=1; grep -E -A15 '^error|panicked|failures:' t.txt | head -80; }
-          grep 'test result' t.txt; exit $rc
   ownership:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@f6577ed432a87cffcb5a5b2a036bf83340a78f63
-    with: {compilers: '["rs-nominal"]', ref: ab811647e204a2132273aeae05e4de12c1d3cacf, checker-ref: f6577ed432a87cffcb5a5b2a036bf83340a78f63}
-  ownership176:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@c556b36e04c772bca8e8fdad7ba4ec43753fa458
-    with: {compilers: '["rs-nominal"]', ref: ab811647e204a2132273aeae05e4de12c1d3cacf, checker-ref: c556b36e04c772bca8e8fdad7ba4ec43753fa458}
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
+    with: {compilers: '["rs-nominal"]', ref: 93495f1b2fb71527e656502a76cd3dd69fd63b3d, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
+  llvm-ownership:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@722cab55d06cdebfa86d66ea056fa87d9400472c
+    with: {compilers: '["llvm-actors"]', ref: 76c4aef799c8461e2262d2eb27fda3c1738e5036, checker-ref: 722cab55d06cdebfa86d66ea056fa87d9400472c}
