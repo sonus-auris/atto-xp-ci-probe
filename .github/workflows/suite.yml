@@ -1,26 +1,22 @@
-name: claude-net-mail
-on: { push: { branches: ["mirror/claude-net-mail"] } }
+name: claude-bc-main
+on: { push: { branches: ["mirror/claude-bc-main"] } }
 permissions: { contents: read }
 jobs:
-  suite:
+  checker:
+    name: "${{ matrix.sha }} ${{ matrix.mode }}"
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        sha: [523995a26511c6d47582b0da96ff949ff1c94d67, 300d77d928a1f693a64724a6c4fe9d9649284472]
+        mode: [debug, release]
     steps:
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with: { dotnet-version: '10.0.x' }
       - run: |
-          git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.net.git
-          git fetch -q origin a58a55cfdf519d5e90a76cc880a5d8c15b5ea43b && git checkout -q --detach FETCH_HEAD; git log -1 --oneline
-          rc=0; dotnet run --project verification/Ores.Net.Tests -c Release > "$RUNNER_TEMP/log" 2>&1 || rc=$?
-          grep -E "error CS|FAIL|ReceivedMail" "$RUNNER_TEMP/log" | sort -u | head -20 || true; tail -12 "$RUNNER_TEMP/log" | cut -c1-400; echo "NET_RC $rc"; exit $rc
-  shared:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with: { dotnet-version: '10.0.x' }
-      - run: |
-          git init -q src && cd src && git remote add origin https://github.com/atto-lang/atto-source.net.git
-          git fetch -q origin a58a55cfdf519d5e90a76cc880a5d8c15b5ea43b && git checkout -q --detach FETCH_HEAD
-          dotnet build compiler/Ores.Net.Compiler -c Release -o ../c -v q --nologo; dotnet build runtime/Ores.Net.Runtime.Http -c Release -o ../r -v q --nologo
-          ci/test-shared-programs.sh ../c ../r actor-pools-v1 tasks-v1 actor-tasks-v1 task-scope-v1 cleanup-v1 threads-v1 protocol-actors-v1 return-owner-v1 received-mail-v1 enum-actors-v1 enums-v1 if-forms-v1 files-v1 | grep -v '^ok'
+          git clone -q https://github.com/atto-lang/atto-borrow-checker.rs.git src && cd src && git checkout -q --detach ${{ matrix.sha }}; git log -1 --format='HEAD_TREE %H %T'; rustc --version
+          rc=0
+          if [ ${{ matrix.mode }} = debug ]; then cargo fmt --all -- --check && echo FMT_OK || rc=1; cargo clippy --all-targets --locked -- -D warnings > ../clippy 2>&1 && echo CLIPPY_OK || { rc=1; tail -20 ../clippy; }; fi
+          flags=(); [ ${{ matrix.mode }} = debug ] || flags=(--release)
+          cargo test --all-targets --locked --no-fail-fast "${flags[@]}" > ../log 2>&1 || rc=1
+          grep -E "^test .*FAILED$" ../log || true; grep -E "^test (actor_state|.*permit|.*quiesc|.*writer)" ../log | sort | uniq | head -40
+          grep -E "^test result" ../log | awk '{p+=$4;f+=$6;i+=$8} END {print "TOTAL passed",p,"failed",f,"ignored",i}'; echo "RC $rc"; exit $rc
