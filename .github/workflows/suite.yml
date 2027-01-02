@@ -6,7 +6,7 @@ jobs:
     strategy: {fail-fast: false, matrix: {shard: [1,2,3,4,5,6]}}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-spec, ref: 25f0b3c78bcad59e92686f094cae59ca5572ed3d, fetch-depth: 0}
+        with: {repository: atto-lang/atto-spec, ref: 9e902cd5b902fbc8ca7906ae0a67c2855974ac22, fetch-depth: 0}
       - uses: actions/setup-node@v4
         with: {node-version: '22'}
       - run: node --test --test-shard=${{ matrix.shard }}/6 tests/*.test.mjs
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-spec, ref: 25f0b3c78bcad59e92686f094cae59ca5572ed3d}
+        with: {repository: atto-lang/atto-spec, ref: 9e902cd5b902fbc8ca7906ae0a67c2855974ac22}
       - run: cargo test --locked --offline --manifest-path tools/spec-lint/Cargo.toml
       - run: cargo run --locked --offline --quiet --manifest-path tools/spec-lint/Cargo.toml -- .
       - run: node tools/validate_ownership_lifetimes.mjs && node --test tools/ownership_registry_negative.test.mjs
