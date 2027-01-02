@@ -1,0 +1,25 @@
+name: "core-rs-mail-quick"
+on: { push: { branches: ["mirror/core-rs-mail-quick"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+env: { RUST_MIN_STACK: "16777216", CARGO_TERM_COLOR: never }
+jobs:
+  quick:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.rs, ref: 43c436b11aba2c33764658aa8a2267ac1adb7f87, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: rustup toolchain install 1.85.1 --profile minimal --target wasm32-unknown-unknown && rustup default 1.85.1
+      - run: |
+          set -o pipefail
+          cargo test --locked --no-fail-fast --lib --test byte_mail --test actor_enums --test actor_receive_memory --test actor_suspending_receive --test task_abi_v1  2>&1 | tee q.log
+      - if: failure()
+        run: |
+          t=$(grep -aE -A14 '^error|panicked at|^test .*FAILED|AssertionError|not ok|^ok .*FAILED' q.log | head -c 12000 | head -150 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          for i in 0 1 2; do p="${t:$((i*3900)):3900}"; if [ -n "$p" ]; then echo "::error title=log $i::$p"; fi; done
+      - run: |
+          cargo build --locked --bin attoc
+          true
