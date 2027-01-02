@@ -1,0 +1,14 @@
+name: clippy
+on: { push: { branches: ["mirror/claude-graph-clippy-2"] } }
+permissions: { contents: read }
+jobs:
+  clippy:
+    strategy: { fail-fast: false, matrix: { ref: [dd89ab445c96e9a1856b0198cbd6fb4b2358dece, 56fe0a03eca14ec1649d35ceca321489db648ffe] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.cranelift, ref: "${{ matrix.ref }}", persist-credentials: false }
+      - run: rustup toolchain install 1.99.1 --profile minimal --component rustfmt,clippy && rustup default 1.99.1
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo fmt --all -- --check
