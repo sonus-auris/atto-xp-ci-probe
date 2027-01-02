@@ -1,35 +1,44 @@
-name: Waiting receives in tenants (trial)
+name: Shared library guests on Graal and Java
 on:
   push:
-    branches: ['ci/tenant-await']
+    branches: ['ci/library-guests']
 permissions:
   contents: read
 jobs:
-  guest:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.rs, ref: ac8eae9286ba62de18817dc93d9780c3efd5cb2b, persist-credentials: false}
-      - run: cargo test --locked --no-fail-fast --manifest-path nominal/wasm/Cargo.toml 2>&1
-      - if: always()
-        run: cargo test --locked --no-fail-fast --manifest-path nominal/frontend/nominal_shared/Cargo.toml 2>&1
-  host:
+  guests:
     strategy:
       fail-fast: false
-      matrix: {runner: [ubuntu-24.04, ubuntu-24.04-arm]}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+      matrix:
+        include:
+          - {backend: graal, ref: 4e1323ba94ad08ee3636befd8322aa710cdb18f7}
+          - {backend: java, ref: 14b02ce739ec51c9b7d4edef1f361dee76a34fb0}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.llvm, ref: 34443f6918f37fc6c9c06ce9461cb2d490f13404, persist-credentials: false}
+        with: {repository: 'atto-lang/atto-source.${{ matrix.backend }}', ref: '${{ matrix.ref }}', path: compiler, persist-credentials: false}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.rs, ref: ac8eae9286ba62de18817dc93d9780c3efd5cb2b, path: build/rs, persist-credentials: false}
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
-      - run: |
-          set -euo pipefail
-          cargo build --locked --release --manifest-path build/rs/nominal/wasm/Cargo.toml
-          cmake -S tests/tenant-vm -B build/core -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-            -DTENANT_VM_TYPED_COMPILER="$PWD/build/rs/nominal/wasm/target/release/atto-nominal-wasm" -DTENANT_VM_REQUIRE_TLS=ON
-          cmake --build build/core -j 4 --target tenant_vm_await_files_test tenant_vm_waits_test tenant_vm_typed_suite tenant_vm_files_test
-          ctest --test-dir build/core --no-tests=error -V -R '^tenant_vm_(await_files_test|waits_test|typed_suite|files_test)$'
+        with: {repository: atto-lang/atto-common-source, ref: b6aa9db4900e800fbe1db551f68eef0b3dfb0ef0, path: common, persist-credentials: false}
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
+      - working-directory: compiler
+        run: |
+          mvn -B -ntp -Dmaven.test.skip=true compile dependency:build-classpath -Dmdep.outputFile=target/cp
+          printf '#!/bin/sh\nexec java --enable-native-access=ALL-UNNAMED -Dpolyglot.engine.WarnInterpreterOnly=false -Djava.library.path=%s/target/native -cp "%s/target/classes:%s" dev.oreslang.launcher.OresMain "$@"\n' "$PWD" "$PWD" "$(cat target/cp)" > ../atto; chmod +x ../atto
+      - name: The file test
+        if: success() || failure()
+        working-directory: common
+        run: |
+          cargo build -q --release --locked --manifest-path tools/atto-guests/Cargo.toml
+          for library in staged built-in; do
+            tools/atto-guests/target/release/atto-guests run --backend ${{ matrix.backend }} --compiler "$PWD/../atto" --revision ${{ matrix.ref }} --library $library --unit std/fs --out fs-$library.tsv; cat fs-$library.tsv
+            grep -P '^std/fs\tpass' fs-$library.tsv
+          done
+      - name: Every unit
+        if: success() || failure()
+        working-directory: common
+        run: |
+          R=contracts/stdlib-guests-v1/results/${{ matrix.backend }}.tsv; cp $R before.tsv
+          tools/atto-guests/target/release/atto-guests run --backend ${{ matrix.backend }} --compiler "$PWD/../atto" --revision ${{ matrix.ref }} --out after.tsv
+          echo "::group::results"; cat after.tsv; echo "::endgroup::"
+          tools/atto-guests/target/release/atto-guests gate --baseline before.tsv --results after.tsv
