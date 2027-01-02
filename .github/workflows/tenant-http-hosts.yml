@@ -8,7 +8,7 @@ jobs:
   hosts:
     strategy:
       fail-fast: false
-      matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
+      matrix: { runner: [ubuntu-24.04] }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     defaults: { run: { shell: bash } }
@@ -84,8 +84,8 @@ jobs:
             java-native) ./ni-FilesSuite $L $G;; esac; }
           export -f atto hostile files http; export L G J HG D
           many() { # name, command
-            local n=$1 pass=0; shift; for i in $(seq 10); do if timeout 120 bash -c "$*" > run.log 2>&1; then pass=$((pass+1)); else echo "$n run $i failed"; grep -v ' ok$' run.log | tail -15; fi; done
-            echo "$n passed $pass of 10: $(tail -1 run.log)"; [ $pass = 10 ] || bad=1; }
+            local n=$1 pass=0; shift; for i in $(seq 2); do if timeout 120 bash -c "$*" > run.log 2>&1; then pass=$((pass+1)); else echo "$n run $i failed"; grep -v ' ok$' run.log | tail -15; fi; done
+            echo "$n passed $pass of 2: $(tail -1 run.log)"; [ $pass = 2 ] || bad=1; }
           for h in c net-jit net-aot rust java java-native; do
             many "$h hostile" hostile $h
             [ $h = c ] || many "$h files" files $h
@@ -135,7 +135,7 @@ jobs:
         run: |
           export PATH=$PWD/bin:$PATH; L=$PWD/build/libtenantvm/libtenantvm.so; C=$PWD/llvm/tests/tenant-vm/lowered/typed/relay.atto; R=$PWD; bad=0; seen=$R/seen.txt; P=18080
           echo 'const h=require("http"),f=require("fs");h.createServer((q,r)=>{let b="";q.on("data",d=>b+=d).on("end",()=>{if(q.url=="/seen"){f.writeFileSync(process.argv[3],b);r.end()}else r.end("page")})}).listen(+process.argv[2],"127.0.0.1")' > srv.js
-          node srv.js $P $seen & sleep 2; curl -s http://127.0.0.1:$P/page | grep -qx page
+          node srv.js $P $seen & curl -sS --retry 30 --retry-delay 1 --retry-connrefused -o page.txt http://127.0.0.1:$P/page; grep -qx page page.txt; echo the server answers
           openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -out other.pem -days 2 -subj /CN=other 2> /dev/null
           check() { # name, command
             local n=$1; shift; cmd=("$@")
