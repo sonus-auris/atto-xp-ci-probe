@@ -1,7 +1,7 @@
-name: Cranelift 0.137.5
+name: Cranelift 0.137.5 in the Rust compiler
 on:
   push:
-    branches: ['ci/cranelift-update']
+    branches: ['ci/cranelift-update-rs']
 permissions:
   contents: read
 jobs:
@@ -10,22 +10,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
-          - {runner: ubuntu-24.04-arm, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
-          - {runner: macos-26, ref: 0159fad26e8d9c3ce80fa24b651a6c7d59c476d4, side: update}
-          - {runner: ubuntu-24.04, ref: 75d24e00eda6411ac9cb906b6b94546feaed9def, side: main}
-          - {runner: ubuntu-24.04-arm, ref: 75d24e00eda6411ac9cb906b6b94546feaed9def, side: main}
+          - {runner: ubuntu-24.04, ref: ea82bcfbd0d8dc157d7a2ab8cad352fb610b58bc, side: update}
+          - {runner: ubuntu-24.04-arm, ref: ea82bcfbd0d8dc157d7a2ab8cad352fb610b58bc, side: update}
+          - {runner: ubuntu-24.04, ref: 09e8952766c047e74df2bd895fbe4018a986c81e, side: main}
+          - {runner: ubuntu-24.04-arm, ref: 09e8952766c047e74df2bd895fbe4018a986c81e, side: main}
     name: ${{ matrix.side }} (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.cranelift, ref: '${{ matrix.ref }}', persist-credentials: false}
-      - run: rustup show active-toolchain || rustup toolchain install
-      - run: |
-          cargo metadata --locked --format-version 1 > /dev/null
-          for t in scripts/test_lock_policy*.py; do python3 "$t" || exit 1; done
-      - if: success() || failure()
-        run: cargo test --locked --all-targets --no-fail-fast 2>&1
-      - if: success() || failure()
-        run: cargo clippy --locked --all-targets -- -D warnings 2>&1 | tail -30
+        with: {repository: atto-lang/atto-source.rs, ref: '${{ matrix.ref }}', persist-credentials: false}
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: cargo test --locked --manifest-path native/Cargo.toml --no-fail-fast 2>&1
