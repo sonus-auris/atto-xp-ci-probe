@@ -1,22 +1,21 @@
-name: claude-bc-main
-on: { push: { branches: ["mirror/claude-bc-main"] } }
+name: claude-bc-net
+on: { push: { branches: ["mirror/claude-bc-net"] } }
 permissions: { contents: read }
 jobs:
-  checker:
-    name: "${{ matrix.sha }} ${{ matrix.mode }}"
+  main:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c
+    with: { compilers: '["rs", "rs-nominal", "llvm-actors", "java", "cranelift"]', ref: main, checker-ref: 6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c }
+  net:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c
+    with: { compilers: '["net"]', ref: 9eb0ea68bfb8029aac0b5fe66b142623d407619d, checker-ref: 6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c }
+  llvm:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c
+    with: { compilers: '["llvm"]', ref: 2b46f3ebf800b670d91647fd7db944b7031bc0a5, checker-ref: 6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c }
+  tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        sha: [523995a26511c6d47582b0da96ff949ff1c94d67, 300d77d928a1f693a64724a6c4fe9d9649284472]
-        mode: [debug, release]
     steps:
       - run: |
-          git clone -q https://github.com/atto-lang/atto-borrow-checker.rs.git src && cd src && git checkout -q --detach ${{ matrix.sha }}; git log -1 --format='HEAD_TREE %H %T'; rustc --version
-          rc=0
-          if [ ${{ matrix.mode }} = debug ]; then cargo fmt --all -- --check && echo FMT_OK || rc=1; cargo clippy --all-targets --locked -- -D warnings > ../clippy 2>&1 && echo CLIPPY_OK || { rc=1; tail -20 ../clippy; }; fi
-          flags=(); [ ${{ matrix.mode }} = debug ] || flags=(--release)
-          cargo test --all-targets --locked --no-fail-fast "${flags[@]}" > ../log 2>&1 || rc=1
-          grep -E "^test .*FAILED$" ../log || true; grep -E "^test (actor_state|.*permit|.*quiesc|.*writer)" ../log | sort | uniq | head -40
-          grep -E "^test result" ../log | awk '{p+=$4;f+=$6;i+=$8} END {print "TOTAL passed",p,"failed",f,"ignored",i}'; echo "RC $rc"; exit $rc
+          git clone -q https://github.com/atto-lang/atto-borrow-checker.rs.git src && cd src && git checkout -q --detach 6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c
+          cargo test --release --all-targets --locked --no-fail-fast > ../log 2>&1 || rc=1
+          grep -E "^test .*FAILED$" ../log || true; grep -E "^test result" ../log | awk '{p+=$4;f+=$6} END {print "TOTAL passed",p,"failed",f}'; exit ${rc:-0}
