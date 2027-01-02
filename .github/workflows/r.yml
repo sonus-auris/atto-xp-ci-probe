@@ -1,0 +1,31 @@
+name: repeat single tests
+on: { push: { branches: ["mirror/repeat-tests"] } }
+permissions: { contents: read }
+jobs:
+  r:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
+        t:
+          - { repo: java, sha: 10c3edb9531ce44d61f1967a051232fc1755a26f, test: 'EventSourcedProgramsTest#manyTransfersAtOnceKilledAtRandomMoments', who: change }
+          - { repo: java, sha: 1103938ce5b47388ace675d039840f1848957cb4, test: 'EventSourcedProgramsTest#manyTransfersAtOnceKilledAtRandomMoments', who: main }
+          - { repo: graal, sha: 309f1a927c9b50a914e476dc4050269e19bec353, test: 'LiveMcpServerTest', who: change }
+          - { repo: graal, sha: b9e7f993b03d8b88d0ccbb40ec359121c9970ecd, test: 'LiveMcpServerTest', who: main }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { repository: 'atto-lang/atto-source.${{ matrix.t.repo }}', ref: '${{ matrix.t.sha }}', persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with: { distribution: graalvm, java-version: '25' }
+      - shell: bash
+        run: |
+          mvn -B -ntp -q test-compile 2>&1 | tail -5
+          # other work on the machine, as in the full suite
+          for i in 1 2 3; do (while :; do :; done) & done
+          end=$((SECONDS+600)); n=0; bad=0
+          while [ $SECONDS -lt $end ] && [ $n -lt 25 ]; do
+            n=$((n+1)); mvn -B -ntp -Dstyle.color=never -Dtest='${{ matrix.t.test }}' surefire:test > one.log 2>&1 || { bad=$((bad+1)); grep -a -A6 'FAILURE!\|ERROR!' one.log | cut -c1-400 | head -12 | sed 's/^/MSG /'; }
+          done
+          echo "REPEAT ${{ matrix.t.repo }} ${{ matrix.t.who }} runs=$n failed=$bad"
