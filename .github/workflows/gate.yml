@@ -2,7 +2,7 @@
 name: cranelift 1385 and llvm 2999
 on: { push: { branches: ['core-fnval-*'] } }
 permissions: { contents: read }
-env: { CL: ab5492a5fc0db39d773a9560ce8cf70c8baaa37c, LL: 206aef50ac3d5eb2251cd3656c96d96d6b217967, CF: 92546333a58d7a21feef5d9f3c399122c0f29628, BC: f6092fb09329f3c785472b023281aabe2b4d8dea }
+env: { CL: ab5492a5fc0db39d773a9560ce8cf70c8baaa37c, LL: bfe15b46d983348ff1c0ee4649e2347728502e43, CF: 92546333a58d7a21feef5d9f3c399122c0f29628, BC: f6092fb09329f3c785472b023281aabe2b4d8dea }
 defaults: { run: { shell: bash } }
 jobs:
   llvm:
@@ -29,7 +29,7 @@ jobs:
       - name: Programs
         if: matrix.part == 'programs' || matrix.part == 'sanitize'
         env: { SANITIZE: "${{ matrix.part == 'sanitize' && '1' || '0' }}" }
-        run: cd ll && scripts/test-native-programs.sh nominal-compiler/target/debug/atto-llvm $RUNNER_TEMP/p tasks-v1 actor-pools-v1 actor-tasks-v1 waiting-hooks-v1 enum-actors-v1 option-state-v1 protocol-actors-v1 task-scope-v1 expect-v1 contracts-v1 taken-mail-v1 susp-function-values-v1 lambda-variables-v1 unwrap-v1 if-forms-v1 text-arrays-v1 enums-v1 try-values-v1 files-v1 env-v1
+        run: cd ll && scripts/test-native-programs.sh nominal-compiler/target/debug/atto-llvm $RUNNER_TEMP/p tasks-v1 actor-pools-v1 actor-tasks-v1 waiting-hooks-v1 enum-actors-v1 option-state-v1 protocol-actors-v1 request-actors-v1 actor-clients-v1 task-scope-v1 expect-v1 contracts-v1 taken-mail-v1 susp-function-values-v1 lambda-variables-v1 unwrap-v1 if-forms-v1 text-arrays-v1 enums-v1 try-values-v1 files-v1 env-v1
       - name: Exception programs and the conformance suites
         if: matrix.part == 'exceptions'
         run: |
