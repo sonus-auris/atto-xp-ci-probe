@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.llvm, ref: 34443f6918f37fc6c9c06ce9461cb2d490f13404, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.llvm, ref: 74772e6726b2c1300d0a2b907f0fa419f585f74e, persist-credentials: false}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {repository: atto-lang/atto-source.rs, ref: 37e40de86a2d5ffc05469138e769502f972ae73d, path: build/rs, persist-credentials: false}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang wabt cmake python3 libssl-dev
