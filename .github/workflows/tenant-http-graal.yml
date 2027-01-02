@@ -1,7 +1,7 @@
-name: Waiting tenants, Graal isolates
+name: Tenants that wait for pages, Graal isolates
 on:
   push:
-    branches: ['ci/tenant-await-hosts']
+    branches: ['ci/tenant-http-waits-hosts']
 permissions:
   contents: read
 jobs:
@@ -14,13 +14,13 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.llvm, ref: 4e6900f869181fa63d568bf02d211e1bdd605ed0, path: llvm, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.llvm, ref: 273f9c3de3fab712d1164181a996c0a5c7702b93, path: llvm, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.rs, ref: b5a4d971e52c44f6474f5ac6cc593c74010e60fa, path: rs, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.rs, ref: aa3d123a5640afbaf3ecbed82e59583f430edd75, path: rs, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.java, ref: b3b7bf7e6c4cea7da413a781109ea85a620eb235, path: java, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.java, ref: b8814af08d60fb707009725e33715059bbd88afb, path: java, persist-credentials: false }
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: { repository: atto-lang/atto-source.graal, ref: 7efa9ce8a29af3c434c8abfd103fc4b82f43319d, path: g, persist-credentials: false }
+        with: { repository: atto-lang/atto-source.graal, ref: 866b6c8a2bd4fcb22e791503c386eea200256e2b, path: g, persist-credentials: false }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends clang clang-19 lld-19 wabt cmake python3 libssl-dev jq zlib1g-dev
       - name: Core and guests
         run: |
