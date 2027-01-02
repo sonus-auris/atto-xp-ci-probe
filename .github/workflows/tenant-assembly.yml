@@ -1,93 +1,44 @@
-name: std.fs on .NET
+name: std.fs on Java
 on:
   push:
-    branches: ['ci/net-files']
+    branches: ['ci/java-files']
 permissions:
   contents: read
 jobs:
-  programs:
+  files:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.net
-          ref: 40d51bf3342fc6a6d1338ccec3690d88a6632819
-          persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with:
-          global-json-file: global.json
-      - name: Build
+        with: {repository: atto-lang/atto-source.java, ref: 92e45f8b93fdc1b632a99e9151b06fd5d539f4c8, persist-credentials: false}
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
+      - name: File tests
+        run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,SharedLibraryImportTest,AttoLibrariesV1Test,RuntimePermissions*Test,AsyncNativeIo*Test,NativeIo*Test,OresFuture*Test' -Dsurefire.failIfNoSpecifiedTests=false test
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [branch, main]
+        part: [0, 1, 2, 3, 4, 5]
+        include:
+          - {side: branch, ref: 92e45f8b93fdc1b632a99e9151b06fd5d539f4c8}
+          - {side: main, ref: 1ebf4dd5a5fda9da1bf2c646d51cc35f025c9787}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.java, ref: '${{ matrix.ref }}', persist-credentials: false}
+      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
+      - name: Part ${{ matrix.part }} of the suite
         run: |
           set -euo pipefail
-          dotnet build compiler/Ores.Net.Compiler -c Release -v q --nologo -o "$RUNNER_TEMP/compiler"
-          dotnet build runtime/Ores.Net.Runtime.Http -c Release -v q --nologo -o "$RUNNER_TEMP/runtime"
-      - name: File programs
-        run: ci/test-shared-programs.sh "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/runtime" files-v1
-      - name: Programs that the other compilers run too
-        if: always()
-        run: ci/test-shared-programs.sh "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/runtime" actor-pools-v1 tasks-v1 actor-tasks-v1 task-scope-v1 cleanup-v1 threads-v1 return-owner-v1 enum-actors-v1 enums-v1 if-forms-v1
-      - name: Programs of this compiler
-        if: always()
-        run: ci/test-nominal-programs.sh "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/runtime"
-  tests:
-    strategy:
-      fail-fast: false
-      matrix:
-        side: [branch]
-        project: [Ores.Net.Tests, Ores.Net.HttpProbe]
-        include:
-          - side: branch
-            ref: 40d51bf3342fc6a6d1338ccec3690d88a6632819
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.net
-          ref: ${{ matrix.ref }}
-          persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with:
-          global-json-file: global.json
-      - run: DOTNET_ROLL_FORWARD=Major dotnet run --project verification/${{ matrix.project }} -c Release
-  # The same programs without a JIT.
-  native-aot:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          repository: atto-lang/atto-source.net
-          ref: 40d51bf3342fc6a6d1338ccec3690d88a6632819
-          persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with:
-          global-json-file: global.json
-      - run: |
-          set -euo pipefail
-          dotnet build compiler/Ores.Net.Compiler -c Release -v q --nologo -o "$RUNNER_TEMP/compiler"
-          dotnet build runtime/Ores.Net.Runtime.Http -c Release -v q --nologo -o "$RUNNER_TEMP/runtime"
-          cat > scripts/compile-shared-program.sh <<'X'
-          #!/bin/sh
-          set -eu
-          compiler=$1 runtime=$2 source=$3 output=$4
-          root=$(cd "$(dirname "$source")" && pwd -P)
-          work=$output.net; mkdir -p "$work"; work=$(cd "$work" && pwd -P)
-          dotnet "$compiler/oresnet.dll" emit-owned-nominal-modules-csharp "$root/$(basename "$source")" --root "$root" --out "$work/Program.g.cs" > "$work/receipt.json"
-          printf 'long value = await Oreslang.Generated.NominalProgram.RunAsync();\nSystem.Console.WriteLine(value);\nreturn (int)value;\n' > "$work/Main.cs"
-          cat > "$work/Program.csproj" <<Y
-          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><PublishAot>true</PublishAot><AllowUnsafeBlocks>true</AllowUnsafeBlocks><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup><ItemGroup>$(for l in "$runtime"/Ores.*.dll "$runtime"/Atto.*.dll; do [ -f "$l" ] && echo "<Reference Include=\"$l\" />"; done)</ItemGroup></Project>
-          Y
-          dotnet publish "$work/Program.csproj" -c Release -v q --nologo -o "$work/out" >&2
-          [ ! -e "$work/out/Program.dll" ] && ln -s "$work/out/Program" "$output"
-          X
-          ATTO_TEST_JOBS=2 ci/test-shared-programs.sh "$RUNNER_TEMP/compiler" "$RUNNER_TEMP/runtime" files-v1
+          sudo apt-get install -y --no-install-recommends z3 >/dev/null
+          mkdir -p target; node contracts/queue-delivery-v1/materialize-boundaries.mjs target/queue-lease-portable
+          tests=$(find src/test/java -name '*Test.java' | sort | awk -v p=${{ matrix.part }} 'NR%6==p {n=$0; sub(/.*\//,"",n); sub(/\.java$/,"",n); printf "%s%s", s, n; s=","}')
+          mvn -B -ntp -Dores.runtime.carriers=native -Dtest="$tests" -Dsurefire.failIfNoSpecifiedTests=false test
