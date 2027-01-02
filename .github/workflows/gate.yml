@@ -1,0 +1,16 @@
+name: cl-two
+on: push
+permissions: {contents: read}
+jobs:
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy: {fail-fast: false, matrix: {ref: [857873bb7bfce04a2b5be0bce0d1a3fe45695ce4, ef3c68d2f0799ff5195d2a149f655da4e44ec654]}}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: "${{ matrix.ref }}", persist-credentials: false}
+      - shell: bash
+        run: |
+          cargo fmt --check | head -5 || true
+          cargo clippy --locked --all-targets 2>&1 | grep -A8 '^warning\|^error' | head -40 || true
+          cargo test --locked --no-fail-fast 2>&1 | grep -E "^test result|FAILED|failed|panicked|^error" | tail -200
