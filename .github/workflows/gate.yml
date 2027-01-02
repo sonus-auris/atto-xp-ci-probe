@@ -1,0 +1,26 @@
+name: common
+on: push
+permissions: {contents: read}
+jobs:
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-common-source, ref: 645bbca5e60bb1466e6a0885359af19f9fffacef, persist-credentials: false}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: {node-version: '24'}
+      - run: cargo test --no-fail-fast 2>&1 | grep -E "^test result|FAILED|failed|panicked|^error|missing" | tail -60; exit ${PIPESTATUS[0]}
+      - if: always()
+        run: node --test tests/canonical-stdlib-bytes.test.mjs
+  comma:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: 765eafaf3736c3fc5022a78dbc1f6efe728a531a, persist-credentials: false}
+      - run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo test --locked --test nominal_owning_enums
+          cargo test --locked --no-fail-fast 2>&1 | grep -E "^test result|FAILED|failed|panicked|^error" | tail -150
