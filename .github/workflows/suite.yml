@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: atto-lang/atto-redis-clone.atto
-          ref: bac1a0b5d3acdfa14d9771557c81c3e47d586313
+          ref: e8206b6899386c519419ea7c2d06b0c3e43d263d
           path: redis
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -30,3 +30,8 @@ jobs:
           mvn -B -ntp -q test-compile || mvn -B -ntp -q test-compile
       - name: Run the server and the guests
         run: redis/ci/atto-server.sh compiler
+      - name: A broken server and a broken guest must fail
+        run: |
+          cd redis; cp src/server.atto ../keep.atto
+          echo 'this is not a program' >> src/server.atto; rc=0; ci/atto-server.sh ../compiler || rc=$?; echo "BROKEN_SERVER rc=$rc"; [ $rc = 1 ]
+          cp ../keep.atto src/server.atto; sed -i 's/42/41/g' src/redis_kv_smoke.atto; git diff --stat; rc=0; ci/atto-server.sh ../compiler || rc=$?; echo "BROKEN_GUEST rc=$rc"; [ $rc = 1 ]
