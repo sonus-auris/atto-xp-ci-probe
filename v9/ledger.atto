@@ -25,9 +25,10 @@ define serial actor Ledger as
       // `value` is the least that the last number can be. Each turn writes 1,000,000 more than the one before.
       val int last = self.handle_state(critical-read |s| -> s.last);
       val int size = self.handle_state(critical-read |s| -> s.size);
-      val int wrong = self.handle_state(critical-read |s| -> others(s.all, s.last) + (s.all.size == s.size ? 0 : 1));
-      val bool whole = size == 0 ? last == 0 : size == 3000 && Integer.mod(last, 1000000) == times;
-      if wrong != 0 || !whole || last < value { val broken = spawn Broken(); broken.send(last); }
+      val int wrong = self.handle_state(critical-read |s| -> others(s.all, s.last));
+      val int places = self.handle_state(critical-read |s| -> s.all.size);
+      val bool whole = (size == 0 && last == 0) || (size == 3000 && Integer.mod(last, 1000000) == times);
+      if wrong != 0 || places != size || !whole || last < value { val broken = spawn Broken(); broken.send(last); }
       return;
     }
     for (let int i = 1; i <= times; i++) {

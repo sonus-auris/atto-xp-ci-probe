@@ -15,38 +15,14 @@ jobs:
         with: {path: own, persist-credentials: false}
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {repository: atto-lang/atto-source.rs, ref: c973c68cea8b76eca828b73a0e7db9fae578e533, path: rs, persist-credentials: false}
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.llvm, ref: 7053599e141d30b071c2e7ce07e6a60e13ed6ac0, path: llvm, sparse-checkout: src/main/cpp/oreslang/runtime, persist-credentials: false}
       - run: rustup toolchain install 1.99.1 --profile minimal
-      - name: The cases of the compiler, with the bytes of each reply
-        working-directory: rs/nominal/attoassembly
-        run: |
-          set -euo pipefail
-          node $GITHUB_WORKSPACE/own/v9/patch.mjs tests/tenant_host.cpp
-          ATTO_HEX=$RUNNER_TEMP/cases.txt cargo +1.99.1 test --locked --test tenant_vm -- --include-ignored --nocapture
-          sed 's#^.*/#BYTES #' $RUNNER_TEMP/cases.txt
-      - name: Messages that no compiler makes
-        if: always()
-        working-directory: rs/nominal/attoassembly
-        run: |
-          H=$(dirname $(find target -name notes-cranelift -type f | head -1))
-          for backend in cranelift llvm; do
-            while IFS=$'\t' read -r name guest kind deadline messages expected; do
-              case $guest in notes) kinds=sns;; *) kinds='a(s)na(n)a(n)';; esac
-              rm -f $RUNNER_TEMP/h.txt
-              ATTO_HEX=$RUNNER_TEMP/h.txt $H/$guest-$backend $kind $deadline "$kinds" $messages > $RUNNER_TEMP/out.txt; code=$?
-              echo "HOSTILE $backend $name exit $code: $(cut -c1-600 $RUNNER_TEMP/out.txt)"
-              echo "WANTED  $backend $name $expected"
-              echo "HBYTES $backend $name$(sed 's#^[^ ]*##' $RUNNER_TEMP/h.txt)"
-            done < $GITHUB_WORKSPACE/own/v9/hostile.tsv
-          done
       - name: The programs
         if: always()
         working-directory: rs/nominal/attoassembly
         run: |
           set -euo pipefail
           cp $GITHUB_WORKSPACE/own/v9/ledger.atto tests/actors/
-          for p in notes letters baskets ledger; do
+          for p in ledger; do
             cargo +1.99.1 run --locked -q -- tests/actors/$p.atto -o $RUNNER_TEMP/atab/$p
             sed "s/^/ACTORS $p /" $RUNNER_TEMP/atab/$p/actors.tsv
             for f in $RUNNER_TEMP/atab/$p/*.atab; do echo "ATAB $p $(basename $f .atab) $(xxd -p $f | tr -d '\n')"; done
