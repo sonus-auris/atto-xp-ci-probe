@@ -2,8 +2,17 @@ name: suite
 on: push
 jobs:
   java:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@24c78b0cc9cbd0c93bf866d9a205fa59f2adcb90
-    with: {compilers: '["java"]', ref: 926b6b08f9ef26b7cdfef9c2ccd4a349858bd035, checker-ref: 24c78b0cc9cbd0c93bf866d9a205fa59f2adcb90}
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@45cadb9914c050bee4f350ccac4c70e50469d71c
+    with: {compilers: '["java"]', ref: 441a1bf1cb26211036d41b017ba333410ae6a40a, checker-ref: 45cadb9914c050bee4f350ccac4c70e50469d71c}
   graal:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@24c78b0cc9cbd0c93bf866d9a205fa59f2adcb90
-    with: {compilers: '["graal"]', ref: d9400d9d555cd97f7758a29d993520e0afd2adc0, checker-ref: 24c78b0cc9cbd0c93bf866d9a205fa59f2adcb90}
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@45cadb9914c050bee4f350ccac4c70e50469d71c
+    with: {compilers: '["graal"]', ref: 4c277c75a23f6dfe2f301f2ae71be59c36be6bc6, checker-ref: 45cadb9914c050bee4f350ccac4c70e50469d71c}
+  others:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@45cadb9914c050bee4f350ccac4c70e50469d71c
+    with: {compilers: '["rs", "rs-nominal", "llvm", "llvm-actors", "cranelift", "net"]', ref: main, checker-ref: 45cadb9914c050bee4f350ccac4c70e50469d71c}
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-borrow-checker.rs, ref: 45cadb9914c050bee4f350ccac4c70e50469d71c}
+      - run: cargo test --locked
