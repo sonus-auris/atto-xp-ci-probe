@@ -1,0 +1,19 @@
+name: "core-rs-compound-quick"
+on: { push: { branches: ["mirror/core-rs-compound-quick"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+env: { RUST_MIN_STACK: "16777216", CARGO_TERM_COLOR: never }
+jobs:
+  quick:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-source.rs, ref: 97286da3b79c5ca81c0abf659ab4db29aa26c10f, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: rustup toolchain install 1.85.1 --profile minimal --target wasm32-unknown-unknown && rustup default 1.85.1
+      - run: cargo test --locked --no-fail-fast --lib --test implicit_mutable_receiver --test shared_library_pack --test browser_project_v1 
+      - run: |
+          cargo build --locked --bin attoc
+          true
