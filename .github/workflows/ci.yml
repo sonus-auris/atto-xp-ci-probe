@@ -1,5 +1,5 @@
 name: Cranelift native scalar smoke
-on: { push: { branches: ["core-cl-refuse-b316ac87"] } }
+on: { push: { branches: ["core-cl-refuse-59de851f"] } }
 
 permissions:
   contents: read
