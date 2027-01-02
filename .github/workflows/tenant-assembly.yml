@@ -14,11 +14,11 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.graal, ref: 7243fb3ac73528ebeed680b96061ce41132ef438, persist-credentials: false}
+        with: {repository: atto-lang/atto-source.graal, ref: 01b47abb514c9727a67dca07e32fb821caf2bbcc, persist-credentials: false}
       - name: Together with graal 123
         run: |
           set -euo pipefail
-          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal 7243fb3ac73528ebeed680b96061ce41132ef438 b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
+          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal 01b47abb514c9727a67dca07e32fb821caf2bbcc b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
           git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit b36e70debe473c1224a71ed4fecc17a0e067d303
           git log --oneline -1
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
@@ -32,7 +32,7 @@ jobs:
         side: [branch]
         part: [0, 1, 2, 3, 4, 5]
         include:
-          - {side: branch, ref: 7243fb3ac73528ebeed680b96061ce41132ef438}
+          - {side: branch, ref: 01b47abb514c9727a67dca07e32fb821caf2bbcc}
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
@@ -41,7 +41,7 @@ jobs:
       - name: Together with graal 123
         run: |
           set -euo pipefail
-          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal 7243fb3ac73528ebeed680b96061ce41132ef438 b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
+          git fetch -q --unshallow https://github.com/atto-lang/atto-source.graal 01b47abb514c9727a67dca07e32fb821caf2bbcc b36e70debe473c1224a71ed4fecc17a0e067d303 2>/dev/null || git fetch -q https://github.com/atto-lang/atto-source.graal b36e70debe473c1224a71ed4fecc17a0e067d303
           git -c user.name=ci -c user.email=ci@example.invalid merge -q --no-edit b36e70debe473c1224a71ed4fecc17a0e067d303
           git log --oneline -1
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
