@@ -5,16 +5,17 @@ jobs:
   suite:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: {fail-fast: false, matrix: {part: [focus, no-constructor-check, 0,1,2,3,4,5,6,7,8,9]}}
+    strategy: {fail-fast: false, matrix: {part: [focus, 0,1,2,3,4,5,6,7,8,9]}}
     steps:
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.graal, ref: 4c277c75a23f6dfe2f301f2ae71be59c36be6bc6, fetch-depth: 0}
+        with: {repository: atto-lang/atto-source.graal, ref: 18a56276d0deafc373a5e30bfaf1537217be663c, fetch-depth: 0}
       - shell: bash
         run: |
           set +e
+          sudo apt-get install -y -qq z3 > /dev/null 2>&1
           export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
           part=${{ matrix.part }}; list=$RUNNER_TEMP/part.txt
-          [ $part = no-constructor-check ] && git checkout -q origin/main -- src/main/java/dev/oreslang/runtime/CapabilityChecker.java
+          [ $part = no-constructor-check ] && git checkout -q 4de176ef190dde52efe7b6e5e5e3dad5c2afef73 -- src/main/java/dev/oreslang/runtime/CapabilityChecker.java
           mvn -B -ntp -q test-compile || { echo "RC compile"; exit 1; }
           (cd target/test-classes && find . -name '*.class' ! -name '*$*' | grep -E '/(Test[^/]*|[^/]*Test|[^/]*Tests|[^/]*TestCase)\.class$' | sed 's,^\./,,; s,\.class$,.java,' | sort) > $RUNNER_TEMP/all.txt
           case $part in
@@ -27,6 +28,6 @@ jobs:
           echo "HEAD RC $rc"; show log.txt
           [ $rc = 0 ] && exit 0
           grep -l -E '<(failure|error)' target/surefire-reports/TEST-*.xml | sed 's,.*/TEST-,,; s,\.xml$,,; s,\.,/,g; s,$,.java,' > $RUNNER_TEMP/bad.txt
-          git worktree add -q $RUNNER_TEMP/base origin/main && cd $RUNNER_TEMP/base && mvn -B -ntp -q test-compile && mvn -B -ntp surefire:test -Dsurefire.includesFile=$RUNNER_TEMP/bad.txt > log.txt 2>&1
+          git worktree add -q $RUNNER_TEMP/base 4de176ef190dde52efe7b6e5e5e3dad5c2afef73 && cd $RUNNER_TEMP/base && mvn -B -ntp -q test-compile && mvn -B -ntp surefire:test -Dsurefire.includesFile=$RUNNER_TEMP/bad.txt > log.txt 2>&1
           echo "BASE RC $? for $(tr '\n' ' ' < $RUNNER_TEMP/bad.txt)"; show log.txt
           exit 1
