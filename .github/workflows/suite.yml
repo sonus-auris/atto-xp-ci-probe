@@ -1,0 +1,55 @@
+name: "claude-bc-seeds-3"
+on: { push: { branches: ["mirror/claude-bc-seeds-3"] } }
+permissions: { contents: read }
+concurrency: { group: "${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  steps:
+    strategy: { fail-fast: false, matrix: { wf: [rust-v0, borrow-check, borrow-conformance-v1, compiler-loan-ssa-diagnostic] } }
+    name: "${{ matrix.wf }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-borrow-checker.rs, ref: ac02e04425c65645f712e9125de8fe48b7da0ed0, fetch-depth: 50, persist-credentials: false }
+      - run: |
+          v=$(grep -A4 'dtolnay/rust-toolchain' .github/workflows/rust-v0.yml | grep -oE 'toolchain: .*' | tr -dc '0-9.'); rustup toolchain install "$v" --profile minimal --component clippy --component rustfmt; rustup default "$v"
+      - name: Run every run step
+        run: |
+          yq -o=json .github/workflows/${{ matrix.wf }}.yml > "$RUNNER_TEMP/wf.json"
+          cat > "$RUNNER_TEMP/steps.cjs" <<'J'
+          const {spawnSync}=require('child_process'),fs=require('fs');
+          const wf=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/wf.json')),sha=spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).stdout.trim();
+          const sub=s=>String(s).replace(/\$\{\{\s*([^}]*?)\s*\}\}/g,(m,e)=>/sha/.test(e)?sha:/^runner\.temp/.test(e)?process.env.RUNNER_TEMP:/^github\.workspace/.test(e)?process.cwd():m);
+          let bad=0;const out=[];
+          for(const [j,job] of Object.entries(wf.jobs)) for(const st of job.steps||[]) { if(!st.run) continue;
+            const env={...process.env}; for(const o of [wf.env,job.env,st.env]) for(const [k,v] of Object.entries(o||{})) env[k]=sub(v);
+            const t=Date.now(); console.log('::group::'+j+' | '+(st.name||st.run.split('\n')[0]));
+            const r=spawnSync('bash',['-eo','pipefail','-c',sub(st.run)],{env,stdio:'inherit',cwd:st['working-directory']||job.defaults?.run?.['working-directory']||wf.defaults?.run?.['working-directory']||'.'}); console.log('::endgroup::');
+            const ok=r.status===0; if(!ok) bad++; out.push((ok?'PASS':'FAIL')+'\t'+j+'\t'+(st.name||st.run.split('\n')[0])+'\t'+((Date.now()-t)/1000|0)+'s'); console.log(out.at(-1)); }
+          fs.writeFileSync('steps.tsv',out.join('\n')+'\n'); process.exit(bad?1:0);
+          J
+          node "$RUNNER_TEMP/steps.cjs"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "steps-${{ matrix.wf }}-${{ github.run_attempt }}", path: steps.tsv }
+  compare:
+    strategy: { fail-fast: false, matrix: { compiler: [cranelift], seed: [9, 77, 501, 4242, 31337] } }
+    name: "seed ${{ matrix.seed }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { repository: atto-lang/atto-borrow-checker.rs, ref: ac02e04425c65645f712e9125de8fe48b7da0ed0, path: checker, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: "atto-lang/atto-source.${{ matrix.compiler == 'llvm-actors' && 'llvm' || matrix.compiler == 'rs-nominal' && 'rs' || matrix.compiler }}", ref: "${{ matrix.compiler == 'cranelift' && 'c229de19da71ccb4a2fef4fae326c4da9b3b473a' || startsWith(matrix.compiler, 'rs') && 'main' || 'main' }}", path: compiler, persist-credentials: false }
+      - if: matrix.compiler == 'rs-nominal'
+        run: rustup toolchain install 1.99.1 --profile minimal && echo RUSTUP_TOOLCHAIN=1.99.1 >> "$GITHUB_ENV"
+      - if: matrix.compiler == 'llvm'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends llvm-19-dev cmake
+      - env: { COMPILER: "${{ matrix.compiler }}", LLVM_CONFIG: llvm-config-19 }
+        run: |
+          set -euo pipefail
+          git -C compiler log -1 --format='COMPILER %H'
+          strict=(); if [ "$COMPILER" = llvm ]; then strict=(--require-graphs); fi
+          if [ -n "${JAVA_HOME_25_X64:-}" ]; then export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH; fi
+          checker/conformance/ownership-programs-v1/run.sh "$COMPILER" compiler "$RUNNER_TEMP/out" "${strict[@]}" --random ${{ matrix.seed }} 3000
