@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with: {repository: atto-lang/atto-source.rs, ref: d38da3fb8c6bd30ef4564544125b5e524c7e2c3c}
       - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.llvm, de8b6b4f31978451c830c62b00d3034e9a4641, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
+        with: {repository: atto-lang/atto-source.llvm, ref: 31de8b6b4f31978451c830c62b00d3034e9a4641, path: tenant-vm, sparse-checkout: src/main/cpp/oreslang/runtime}
       - uses: actions/setup-node@v4
         with: {node-version: '22.16.0'}
       - shell: bash
