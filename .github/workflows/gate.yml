@@ -1,0 +1,35 @@
+name: programs
+on: push
+permissions: {contents: read}
+jobs:
+  programs:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: plain, sanitize: "0", seed: 1}
+          - {name: plain-2, sanitize: "0", seed: 2}
+          - {name: address, sanitize: "1", seed: 3}
+          - {name: thread, sanitize: thread, seed: 4}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: 43c8163b9cc3dc1bebdf53b8380ff5a9ec81fa20, path: eventlog, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.llvm, ref: 09d399175cbe2ee05c63394221fa5d15d81c1f53, path: llvm, persist-credentials: false}
+      - run: sudo apt-get update -q && sudo apt-get install -qy clang libsqlite3-dev
+      - run: cargo build --locked --manifest-path llvm/nominal-compiler/Cargo.toml --bin atto-llvm
+      - run: eventlog/capi/programs.sh llvm programs
+        env: {SANITIZE: "${{ matrix.sanitize }}"}
+      - run: cargo fmt --check && cargo clippy --locked --test programs -- -D warnings
+        working-directory: eventlog/capi
+      - run: cargo test --locked --test programs -- --nocapture 2>&1 | tail -c 20000
+        working-directory: eventlog/capi
+        env:
+          ATTO_PROGRAMS: ${{ github.workspace }}/programs
+          ATTO_CHAOS_SECONDS: 120
+          ATTO_CHAOS_SEED: ${{ matrix.seed }}
+          TSAN_OPTIONS: halt_on_error=1
