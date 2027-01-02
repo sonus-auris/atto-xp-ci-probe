@@ -1,22 +1,19 @@
-name: claude-ll-loop
-on: { push: { branches: ["mirror/claude-ll-loop"] } }
+name: claude-ll-four
+on: { push: { branches: ["mirror/claude-ll-four"] } }
 permissions: { contents: read }
 jobs:
-  shared:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@0b13f841391b78192e19118a3ff6e2720b0d4a06
-    with: { compilers: '["llvm"]', ref: 2b46f3ebf800b670d91647fd7db944b7031bc0a5, checker-ref: 0b13f841391b78192e19118a3ff6e2720b0d4a06 }
-  ctest:
-    name: "ctest ${{ matrix.part }}"
+  four:
+    name: "${{ matrix.sha }}"
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2, 3, 4] }
+      matrix: { sha: [5cd09ee503d251a8aa7808f61c355fdb9fc09878, 2b46f3ebf800b670d91647fd7db944b7031bc0a5] }
     steps:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq llvm-19-dev clang-19 lld-19 binutils >/dev/null; sudo ln -sf /usr/bin/clang-19 /usr/local/bin/clang; sudo ln -sf /usr/bin/clang++-19 /usr/local/bin/clang++
-          git clone -q --filter=blob:none https://github.com/atto-lang/atto-source.llvm.git src && cd src && git checkout -q --detach 2b46f3ebf800b670d91647fd7db944b7031bc0a5; git log -1 --oneline
+          git clone -q https://github.com/atto-lang/atto-source.llvm.git src && cd src && git checkout -q --detach ${{ matrix.sha }}; git log -1 --oneline
           cmake -S . -B ../b -DBUILD_TESTING=ON -DLLVM_DIR="$(llvm-config-19 --cmakedir)" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 >/dev/null
-          cmake --build ../b --parallel 4 2>&1 | tail -3
-          cd ../b; rc=0; ctest -I ${{ matrix.part }},,4 -j 4 --output-on-failure > ../log 2>&1 || rc=$?
-          grep -E "tests passed|\*\*\*|named_class_loans" ../log | head -60; echo "CTEST_RC $rc"
+          cmake --build ../b --parallel 4 2>&1 | tail -1
+          cd ../b; rc=0; ctest -R '^(native_nominal_upstream_delta|native_nominal_upstream_delta_rejections|native_atto_parity_syntax|native_atto_compiled_guest_on_shared_carrier)$' --output-on-failure > ../log 2>&1 || rc=$?
+          tail -c 12000 ../log; echo "CTEST_RC $rc"
