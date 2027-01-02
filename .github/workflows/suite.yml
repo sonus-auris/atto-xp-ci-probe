@@ -1,31 +1,9 @@
 name: suite
 on: push
-env: {SHA: d9400d9d555cd97f7758a29d993520e0afd2adc0}
 jobs:
-  focus:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy: {fail-fast: false, matrix: {mode: [change, no-constructor-check]}}
-    steps:
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.graal, ref: d9400d9d555cd97f7758a29d993520e0afd2adc0, fetch-depth: 0}
-      - run: |
-          export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
-          [ ${{ matrix.mode }} = change ] || git checkout -q d9400d9d555cd97f7758a29d993520e0afd2adc0^ -- src/main/java/dev/oreslang/runtime/CapabilityChecker.java
-          mvn -B -ntp -q test -Dtest='ActorFileClassesTest,ObjectMailGuestTest,ActorMailTypeContractTest,ActorDeclarationLexicalBoundaryTest,AttoActorMigrationBlockTest,ActorHierarchyAdmissionTest,EnumActorsGuestTest,ActorFunctionsAndFinallyTest,CapabilityChecker*' -Dsurefire.failIfNoSpecifiedTests=false 2>&1 | grep -a -v '^\s*at ' | tail -150
-          exit ${PIPESTATUS[0]}
-  suite:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy: {fail-fast: false, matrix: {part: [0,1,2,3,4,5,6,7,8,9]}}
-    steps:
-      - uses: actions/checkout@v4
-        with: {repository: atto-lang/atto-source.graal, ref: d9400d9d555cd97f7758a29d993520e0afd2adc0, fetch-depth: 0}
-      - run: |
-          export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
-          mvn -B -ntp -q test-compile
-          # Test class names as surefire sees them, divided over ten jobs.
-          (cd target/test-classes && find . -name '*.class' ! -name '*$*' | grep -E '/(Test[^/]*|[^/]*Test|[^/]*Tests|[^/]*TestCase)\.class$' | sed 's,^\./,,; s,\.class$,.java,' | sort) > all.txt
-          awk 'NR % 10 == ${{ matrix.part }}' all.txt > $RUNNER_TEMP/part.txt; echo "ALL $(wc -l < all.txt) PART $(wc -l < $RUNNER_TEMP/part.txt)"; rm all.txt
-          mvn -B -ntp surefire:test -Dsurefire.includesFile=$RUNNER_TEMP/part.txt > log.txt 2>&1; rc=$?
-          grep -a -E 'Tests run:.*(Fail|Err)' log.txt | tail -1; grep -a -E '^\[ERROR\]' log.txt | cut -c1-400 | head -80; echo "RC $rc"; exit $rc
+  java:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@24c78b0cc9cbd0c93bf866d9a205fa59f2adcb90
+    with: {compilers: '["java"]', ref: 926b6b08f9ef26b7cdfef9c2ccd4a349858bd035, checker-ref: 24c78b0cc9cbd0c93bf866d9a205fa59f2adcb90}
+  graal:
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@24c78b0cc9cbd0c93bf866d9a205fa59f2adcb90
+    with: {compilers: '["graal"]', ref: d9400d9d555cd97f7758a29d993520e0afd2adc0, checker-ref: 24c78b0cc9cbd0c93bf866d9a205fa59f2adcb90}
