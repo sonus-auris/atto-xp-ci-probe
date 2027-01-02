@@ -1,0 +1,123 @@
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 216822 files and directories currently installed.)
+Preparing to unpack .../libsqlite3-dev_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../sqlite3_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking sqlite3 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../libsqlite3-0_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Selecting previously unselected package clang.
+Preparing to unpack .../clang_1%3a18.0-59~exp2_amd64.deb ...
+Unpacking clang (1:18.0-59~exp2) ...
+Setting up libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up clang (1:18.0-59~exp2) ...
+Setting up sqlite3 (3.45.1-1ubuntu2.15) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+▶ transactions over event-sourced actors
+  ✔ all actors change, and a repeat changes nothing (11261.783637ms)
+  ✔ if one actor says no, none changes, and the answer is final (11256.201331ms)
+  ✔ a fault stores nothing, and the ID can be used again (11240.517267ms)
+  ✔ an actor with a new owner stops the transaction, but not the other actors (11234.372644ms)
+  ✔ a commit with an unknown outcome is settled before the answer (128.734769ms)
+  ✔ a kill before the commit loses all of it, and a kill after it loses nothing (58.603851ms)
+95 transfers, 202 reads
+  ✔ random kills never leave half a transfer, and no reader sees one (325.052632ms)
+  ✔ actors of different types, and effects (217.889145ms)
+  ✔ limits hold for the whole commit (283.836354ms)
+  ✔ a lost half is noticed (39.770401ms)
+  ✔ the file has the rows of the Rust journal (53.18472ms)
+✔ transactions over event-sourced actors (11586.595702ms)
+ℹ tests 11
+ℹ suites 1
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11720.011894
+✔ namespaces and effects: accepted (6.910481ms)
+✔ namespaces and effects: no namespace (5.604818ms)
+✔ namespaces and effects: a folder namespace (1.866969ms)
+✔ namespaces and effects: a reserved namespace (1.884784ms)
+✔ namespaces and effects: a long namespace (1.885158ms)
+✔ namespaces and effects: effects without Publishes (1.870699ms)
+✔ namespaces and effects: Publishes without effects (1.849071ms)
+✔ namespaces and effects: another state (1.834969ms)
+✔ namespaces and effects: another event (2.389239ms)
+✔ namespaces and effects: another effect (2.028077ms)
+✔ namespaces and effects: one effect (1.944746ms)
+✔ namespaces and effects: effects twice (1.784663ms)
+✔ namespaces and effects: a path without a list (1.626551ms)
+✔ accepts the same programs as Java, and the output is valid (697.199516ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 773.812557
+ok other actors run while one waits for the disk
+ok an actor takes one command at a time, in order
+ok a closed actor's lane is used again
+ok only the newest owner writes
+ok effects are sent until they are confirmed
+ok an actor is stopped while storage writes
+ok a storage queue that is too small is refused
+ok shutdown finishes the queue
+ok a start waits for the last owner
+ok a failed start lets the next owner in
+ok several stores work at the same time
+▶ event-sourced actors on the actor runtime
+  ✔ order, queues, owners, stops and shutdown (432.992859ms)
+20 kills, 678 acknowledged commands, 10 stored without a reply, 227 effects
+  ✔ random kills lose and repeat no acknowledged command and no effect (665.444416ms)
+✔ event-sourced actors on the actor runtime (10586.729662ms)
+ℹ tests 2
+ℹ suites 1
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10637.84051
+▶ event-sourced actors
+  ﹣ the C interface refuses a wrong order of calls, and threads can share a store (5.305955ms) # SKIP
+  ✔ values have the bytes that Java writes, and no others are read (5674.335878ms)
+  ✔ fields are stored in the same order as in Java (10.087793ms)
+  ✔ refusals, effects and a second owner: the file has the rows of the Rust journal (5823.361343ms)
+  ✔ the event type gains a case, and an older program returns: the file has the rows of the Rust journal (6026.995411ms)
+  ✔ takes over a file of the Rust journal (5748.953363ms)
+  ✔ a kill before the commit loses the command, and a kill after it does not (90.362462ms)
+  ✔ a commit with an unknown outcome is settled before the answer (78.846527ms)
+25 kills, 253 acknowledged commands, 12 kills between commit and reply
+  ✔ random kills lose no acknowledged command and repeat none (965.193766ms)
+  ✔ an owner that was replaced can neither write nor look up (63.443441ms)
+  ✔ a refusal is final, and a fault stores nothing (435.217826ms)
+  ✔ limits (658.296463ms)
+  ✔ effects are sent until a receiver has stored them (148.689474ms)
+  ✔ a start reads few events, and gives the same state as reading all of them (568.899928ms)
+  ✔ a changed program replays, and keeps or refuses old events (1378.558905ms)
+  ✔ damaged data stops the owner (650.915586ms)
+✔ event-sourced actors (7654.240005ms)
+ℹ tests 16
+ℹ suites 1
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 7716.821532
