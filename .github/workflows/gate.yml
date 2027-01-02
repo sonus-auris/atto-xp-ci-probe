@@ -1,0 +1,46 @@
+name: llvm-reads
+on: push
+permissions: {contents: read}
+jobs:
+  calls:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: calls-c, sanitize: "address,undefined", host: calls, tests: "tests/event_sourced_calls_v1.test.mjs"}
+          - {name: cpp, sanitize: "address,undefined", host: cpp, tests: "tests/event_sourced_calls_v1.test.mjs tests/event_sourced_journals_v1.test.mjs"}
+          - {name: programs, sanitize: "address,undefined", host: cpp, tests: "tests/event_sourced_program_v1.test.mjs"}
+          - {name: programs-thread, sanitize: "thread", host: cpp, tests: "tests/event_sourced_program_v1.test.mjs"}
+          - {name: compiler}
+          - {name: nodes}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.llvm, ref: a02a722aa8ebdfb911406e5d5659562771e95d56, path: llvm, persist-credentials: false}
+      - uses: actions/checkout@v4
+        if: matrix.name == 'nodes'
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: 808df8ecc73a712bd9c499d9483ab72c44527155, path: eventlog, persist-credentials: false}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: everything
+        env: {ES_SANITIZE: "${{ matrix.sanitize }}", ES_HOST: "${{ matrix.host }}", TSAN_OPTIONS: halt_on_error=1}
+        run: |
+          set -eux
+          sudo apt-get update -q >/dev/null && sudo apt-get install -qy clang libsqlite3-dev protobuf-compiler >/dev/null
+          cd llvm
+          case ${{ matrix.name }} in
+          compiler)
+            python3 frontend/nominal_shared/tools/check_upstream_delta.py
+            cargo test --locked --no-fail-fast --manifest-path nominal-compiler/Cargo.toml 2>&1 | grep -E '^test result|FAILED|panicked|^error' ; exit "${PIPESTATUS[0]}" ;;
+          nodes)
+            cargo build -q --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm
+            cd ..; bash eventlog/capi/programs.sh llvm programs
+            cd eventlog/capi; ATTO_PROGRAMS=$GITHUB_WORKSPACE/programs cargo test -q --locked --test programs -- --nocapture ;;
+          *)
+            cargo build -q --release --locked --manifest-path nominal-compiler/Cargo.toml --bin atto-llvm
+            export ATTO_LLVM=$PWD/nominal-compiler/target/release/atto-llvm
+            node --test ${{ matrix.tests }} ;;
+          esac
