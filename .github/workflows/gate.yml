@@ -1,0 +1,55 @@
+name: programs
+on: push
+permissions: {contents: write}
+jobs:
+  programs:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: one, seed: 1}
+          - {name: two, seed: 2}
+          - {name: three, seed: 3}
+          - {name: control, seed: 1, control: 1}
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+        with: {repository: atto-open-infra/atto-eventlog.rs, ref: a14ea214d9249098bf35151b5b9a029f2a4661ff, path: eventlog, persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {repository: atto-lang/atto-source.llvm, ref: 5c8a7a57ee3e5d6bc37c213540604f8b2bd4d077, path: llvm, persist-credentials: false}
+      - name: everything
+        env:
+          ATTO_PROGRAMS: ${{ github.workspace }}/programs
+          ATTO_CHAOS_SECONDS: 120
+          ATTO_CHAOS_SEED: ${{ matrix.seed }}
+          TSAN_OPTIONS: halt_on_error=1
+        run: |
+          mkdir log
+          exec > >(tee log/all.txt) 2>&1
+          set -x
+          sudo apt-get update -q >/dev/null && sudo apt-get install -qy clang libsqlite3-dev >/dev/null
+          cargo build -q --locked --manifest-path llvm/nominal-compiler/Cargo.toml --bin atto-llvm
+          eventlog/capi/programs.sh llvm programs
+          cd eventlog/capi
+          sudo modprobe sch_netem || { sudo apt-get install -qy "linux-modules-extra-$(uname -r)" >/dev/null; sudo modprobe sch_netem; }
+          sudo modprobe dm_mod
+          if [ "${{ matrix.name }}" = one ]; then cargo fmt --check; cargo clippy -q --locked --all-targets -- -D warnings; fi
+          settings="ATTO_PROGRAMS=$ATTO_PROGRAMS ATTO_CHAOS_SEED=$ATTO_CHAOS_SEED ATTO_CHAOS_SECONDS=$ATTO_CHAOS_SECONDS"
+          run() { CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="sudo env $settings" cargo test -q --locked --test machines -- --include-ignored --nocapture --test-threads 1 between_two_groups node_process; }
+          if [ -z "${{ matrix.control }}" ]; then run; exit; fi
+          clang -shared -fPIC tests/no_sync.c -o "$RUNNER_TEMP/no_sync.so"
+          settings="$settings ATTO_NODE_PRELOAD=$RUNNER_TEMP/no_sync.so"
+          if run > ../../control.log 2>&1; then tail -5 ../../control.log; echo "nothing was lost"; exit 1; fi
+          head -c 60000 ../../control.log
+          grep -nE 'has lost something|stopped: open: ' ../../control.log | head
+          grep -qE 'has lost something|stopped: open: ' ../../control.log
+      - if: always()
+        run: |
+          echo "${{ job.status }}" > log/status.txt
+          tail -c 200000 log/all.txt > log/end.txt; rm log/all.txt
+          cd log; git init -q -b out; git add .; git -c user.name=ci -c user.email=ci@localhost commit -qm log
+          git -c http.extraheader="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q "https://github.com/$GITHUB_REPOSITORY.git" "out:refs/heads/log-$GITHUB_REF_NAME-${{ matrix.name }}"
+        env: {TOKEN: "${{ github.token }}"}
