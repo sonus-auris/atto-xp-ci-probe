@@ -10,9 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, ref: a2522763c3f24ccd745046c04043c6e3d9606cd0, fix: with}
-          - {runner: ubuntu-24.04-arm, ref: a2522763c3f24ccd745046c04043c6e3d9606cd0, fix: with}
-          - {runner: macos-26, ref: a2522763c3f24ccd745046c04043c6e3d9606cd0, fix: with}
+          - {runner: ubuntu-24.04, ref: 88618103c2e41e568113269c5dbb12573f86ed87, fix: with}
+          - {runner: ubuntu-24.04-arm, ref: 88618103c2e41e568113269c5dbb12573f86ed87, fix: with}
+          - {runner: macos-26, ref: 88618103c2e41e568113269c5dbb12573f86ed87, fix: with}
     name: ${{ matrix.runner }} ${{ matrix.fix }} the fix
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -33,4 +33,4 @@ jobs:
           mvn -B -ntp -Dtest=SharedFileProgramsTest -Datto.files.image=target/ores-aot test || { sed -n '/<failure/,/<.failure/p' target/surefire-reports/TEST-*SharedFileProgramsTest.xml | grep -v "^.at " | head -150; exit 1; }
       - name: The same on the JVM
         if: success() || failure()
-        run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,SourceStdinGuestTest,TypedCatchTest,ResultVoidSemanticsTest' -Dsurefire.failIfNoSpecifiedTests=false test
+        run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,SourceStdinGuestTest,AstOwnershipReflectionMetadataTest,TypedCatchTest,ResultVoidSemanticsTest' -Dsurefire.failIfNoSpecifiedTests=false test
