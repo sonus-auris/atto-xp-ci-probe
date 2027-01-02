@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           get() { git init -q "$1"; git -C "$1" fetch -q --depth=1 "https://github.com/atto-lang/$2.git" "$3"; git -C "$1" checkout -q FETCH_HEAD; test "$(git -C "$1" rev-parse HEAD)" = "$3"; echo "$2 $3"; }
-          get src atto-source.${{ matrix.b }} ${{ matrix.sha }}; get cf atto-platform-conformance 8af8d00b5ae22268b382a2d148759b9ad93e7f10
+          get src atto-source.${{ matrix.b }} ${{ matrix.sha }}; get cf atto-platform-conformance c255d6a150e07c892bf069d1525f541a85befb59
       - if: matrix.b != 'net'
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
         with: { distribution: graalvm, java-version: '25' }
