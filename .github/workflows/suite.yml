@@ -1,27 +1,26 @@
 name: suite
 on: push
 jobs:
-  focus:
+  nominal:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {repo: java, sha: 7885a6d224e11ec00b3e9f228062bf9fd0192050}
-          - {repo: graal, sha: 39a2a1cf5c507bf5efa1e72b2a6993ecaeb728a3}
+        crate: [wasm, attoassembly]
     steps:
       - uses: actions/checkout@v4
-        with: {repository: "atto-lang/atto-source.${{ matrix.repo }}", ref: "${{ matrix.sha }}"}
+        with: {repository: atto-lang/atto-source.rs, ref: c56c94c553f9dbba734035b8363687e844e0a897}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22.16.0'}
       - shell: bash
         run: |
           set +e
-          export JAVA_HOME=$JAVA_HOME_25_X64 PATH=$JAVA_HOME_25_X64/bin:$PATH
-          mvn -B -ntp test -Dsurefire.failIfNoSpecifiedTests=false -Dtest='ActorFileClassesTest,ObjectMailGuestTest,ActorMailTypeContractTest,ActorDeclarationLexicalBoundaryTest,AttoActorMigrationBlockTest,ActorHierarchyAdmissionTest,EnumActorsGuestTest,ActorFunctionsAndFinallyTest,UntrustedActor*Test,CanonicalJsonGuestTest,ProgramEndTest,ActorCapabilityIsolationTest,AttoActorStateManifestV1Test,AttoActorUpgradeCheckCliTest,AttoJavaCliTest,ToStringContractTest' > log.txt 2>&1; rc=$?
-          grep -a -E '^\[ERROR\]|Tests run:.*Fail|BUILD' log.txt | grep -v 'Time elapsed.*[0-9] s -- in' | cut -c1-300 | tail -40; echo "RC $rc"; exit $rc
-  java:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@f6577ed432a87cffcb5a5b2a036bf83340a78f63
-    with: {compilers: '["java"]', ref: 7885a6d224e11ec00b3e9f228062bf9fd0192050, checker-ref: f6577ed432a87cffcb5a5b2a036bf83340a78f63}
-  graal:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@f6577ed432a87cffcb5a5b2a036bf83340a78f63
-    with: {compilers: '["graal"]', ref: 39a2a1cf5c507bf5efa1e72b2a6993ecaeb728a3, checker-ref: f6577ed432a87cffcb5a5b2a036bf83340a78f63}
+          rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt >/dev/null 2>&1
+          cd nominal/${{ matrix.crate }}
+          rc=0
+          cargo +1.99.1 fmt --check > fmt.txt 2>&1 || { rc=1; echo "FMT FAILED"; head -40 fmt.txt; }
+          cargo +1.99.1 clippy --locked --all-targets -- -D warnings > clippy.txt 2>&1 || { rc=1; echo "CLIPPY FAILED"; grep -A12 -E '^(error|warning)' clippy.txt | head -150; }
+          cargo +1.99.1 test --locked --no-fail-fast -- --include-ignored > test.txt 2>&1 || { rc=1; echo "TEST FAILED"; grep -E -A25 '^error|panicked|FAILED|failures:' test.txt | head -250; }
+          grep 'test result' test.txt
+          exit $rc
