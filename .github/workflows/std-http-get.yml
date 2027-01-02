@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 env:
-  COMPILER_COMMIT: a9a0be301a007eed05f0bffb14b97843b5d01f1e
+  COMPILER_COMMIT: 71578235b189ab47dca4a9e7070050292cf927ca
 jobs:
   tests:
     runs-on: ubuntu-24.04
