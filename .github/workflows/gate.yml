@@ -1,0 +1,24 @@
+name: step2
+on: push
+permissions: {contents: read}
+jobs:
+  calls:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: dde7b8f6564a813e81f3adab0de9c863db512d70, persist-credentials: false}
+      - run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo test --locked --test event_sourced_calls --test nominal_owning_enums --test shared_library_imports
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: {repository: atto-lang/atto-source.cranelift, ref: dde7b8f6564a813e81f3adab0de9c863db512d70, persist-credentials: false}
+      - run: |
+          set -o pipefail
+          cargo clippy --locked --all-targets 2>&1 | tail -15
+          cargo test --locked --no-fail-fast 2>&1 | grep -E "^test result|FAILED|failed|panicked|^error" | tail -150
