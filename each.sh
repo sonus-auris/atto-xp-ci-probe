@@ -1,0 +1,2 @@
+for f in "$1"/*.atto; do b=$(basename "$f" .atto); w=$(mktemp -d); mkdir "$w/s"; cp "$f" "$w/s/main.atto"
+  if timeout 120 sh s/scripts/compile-shared-program.sh "$RUNNER_TEMP/c" "$RUNNER_TEMP/r" "$w/s/main.atto" "$w/out" > "$w/log" 2>&1; then r=0; timeout 30 "$w/out" >/dev/null 2>&1 || r=$?; echo "ROW net $b accepted exit=$r"; else echo "ROW net $b refused $(grep -m1 -E 'E_|error|Error|ORES' "$w/log" | tr -d '\r' | cut -c1-200)"; fi; done
