@@ -1,44 +1,18 @@
-name: std.fs on Java
+name: Java classes
 on:
   push:
-    branches: ['ci/java-files']
+    branches: ['ci/java-classes']
 permissions:
   contents: read
 jobs:
-  files:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+  classes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: {repository: atto-lang/atto-source.java, ref: 92e45f8b93fdc1b632a99e9151b06fd5d539f4c8, persist-credentials: false}
       - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
-      - name: File tests
-        run: mvn -B -ntp -Dtest='HostFilesTest,SharedFileProgramsTest,SharedLibraryImportTest,AttoLibrariesV1Test,RuntimePermissions*Test,AsyncNativeIo*Test,NativeIo*Test,OresFuture*Test' -Dsurefire.failIfNoSpecifiedTests=false test
-  suite:
-    strategy:
-      fail-fast: false
-      matrix:
-        side: [branch, main]
-        part: [0, 1, 2, 3, 4, 5]
-        include:
-          - {side: branch, ref: 92e45f8b93fdc1b632a99e9151b06fd5d539f4c8}
-          - {side: main, ref: 1ebf4dd5a5fda9da1bf2c646d51cc35f025c9787}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with: {repository: atto-lang/atto-source.java, ref: '${{ matrix.ref }}', persist-credentials: false}
-      - uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
-        with: {version: '25.3', java-version: '25', distribution: graalvm, github-token: '${{ secrets.GITHUB_TOKEN }}'}
-      - name: Part ${{ matrix.part }} of the suite
-        run: |
-          set -euo pipefail
-          sudo apt-get install -y --no-install-recommends z3 >/dev/null
-          mkdir -p target; node contracts/queue-delivery-v1/materialize-boundaries.mjs target/queue-lease-portable
-          tests=$(find src/test/java -name '*Test.java' | sort | awk -v p=${{ matrix.part }} 'NR%6==p {n=$0; sub(/.*\//,"",n); sub(/\.java$/,"",n); printf "%s%s", s, n; s=","}')
-          mvn -B -ntp -Dores.runtime.carriers=native -Dtest="$tests" -Dsurefire.failIfNoSpecifiedTests=false test
+      - run: mvn -B -ntp -q -DskipTests test-compile dependency:copy-dependencies -DoutputDirectory=target/jars && tar czf classes.tgz target/classes target/test-classes target/jars
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: {name: classes, path: classes.tgz, retention-days: 1}
