@@ -3,20 +3,20 @@ on: { push: { branches: ["mirror/claude-ll-loop"] } }
 permissions: { contents: read }
 jobs:
   shared:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@0b13f841391b78192e19118a3ff6e2720b0d4a06
-    with: { compilers: '["llvm"]', ref: 2b46f3ebf800b670d91647fd7db944b7031bc0a5, checker-ref: 0b13f841391b78192e19118a3ff6e2720b0d4a06 }
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@ffb02b594d198c2bc9b9a5fa3912a8a326ce1f99
+    with: { compilers: '["llvm"]', ref: 996f7bececfdc847bedbd8a41b0c9e408c1a7071, checker-ref: ffb02b594d198c2bc9b9a5fa3912a8a326ce1f99 }
   ctest:
     name: "ctest ${{ matrix.part }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2, 3, 4] }
+      matrix: { part: [1, 2, 3, 4, 5, 6] }
     steps:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq llvm-19-dev clang-19 lld-19 binutils >/dev/null; sudo ln -sf /usr/bin/clang-19 /usr/local/bin/clang; sudo ln -sf /usr/bin/clang++-19 /usr/local/bin/clang++
-          git clone -q --filter=blob:none https://github.com/atto-lang/atto-source.llvm.git src && cd src && git checkout -q --detach 2b46f3ebf800b670d91647fd7db944b7031bc0a5; git log -1 --oneline
+          git clone -q https://github.com/atto-lang/atto-source.llvm.git src && cd src && git checkout -q --detach 996f7bececfdc847bedbd8a41b0c9e408c1a7071; git log -1 --oneline
           cmake -S . -B ../b -DBUILD_TESTING=ON -DLLVM_DIR="$(llvm-config-19 --cmakedir)" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 >/dev/null
           cmake --build ../b --parallel 4 2>&1 | tail -3
-          cd ../b; rc=0; ctest -I ${{ matrix.part }},,4 -j 4 --output-on-failure > ../log 2>&1 || rc=$?
+          cd ../b; rc=0; ctest -I ${{ matrix.part }},,6 -j 4 --output-on-failure > ../log 2>&1 || rc=$?
           grep -E "tests passed|\*\*\*|named_class_loans" ../log | head -60; echo "CTEST_RC $rc"
