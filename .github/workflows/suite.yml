@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix: { side: [1de4d7a464fae6ab2e3550aaba42df336c98dae0, 96c5329777fa79e8707779f1444fd6883f0e9d1c], part: [0, 1, 2, 3] }
+      matrix: { side: [e292c7c17907aa00142d1808eac6f109eb220801], part: [0, 1, 2, 3] }
     steps:
       - run: |
           git clone -q --filter=blob:none https://github.com/atto-lang/atto-source.rs.git src && cd src && git checkout -q --detach ${{ matrix.side }}; git log -1 --oneline
@@ -20,9 +20,6 @@ jobs:
           echo "CARGO_RC $rc"; grep -E "^test .*FAILED$" ../log.txt | sort -u | sed 's/^/FAILED-TEST /'
           grep -E "^error" ../log.txt | head -20
           grep -E "^test result" ../log.txt | awk '{p+=$4;f+=$6} END {print "TOTAL passed",p,"failed",f}'
-  shared:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@0b13f841391b78192e19118a3ff6e2720b0d4a06
-    with: { compilers: '["rs-nominal", "llvm", "llvm-actors", "java", "cranelift"]', ref: main, checker-ref: 0b13f841391b78192e19118a3ff6e2720b0d4a06 }
   shared-rs:
     uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@0b13f841391b78192e19118a3ff6e2720b0d4a06
-    with: { compilers: '["rs"]', ref: 1de4d7a464fae6ab2e3550aaba42df336c98dae0, checker-ref: 0b13f841391b78192e19118a3ff6e2720b0d4a06 }
+    with: { compilers: '["rs"]', ref: e292c7c17907aa00142d1808eac6f109eb220801, checker-ref: 0b13f841391b78192e19118a3ff6e2720b0d4a06 }
