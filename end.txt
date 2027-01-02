@@ -1,0 +1,66 @@
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
+Preparing to unpack .../libsqlite3-dev_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../sqlite3_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking sqlite3 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Preparing to unpack .../libsqlite3-0_3.45.1-1ubuntu2.15_amd64.deb ...
+Unpacking libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) over (3.45.1-1ubuntu2.11) ...
+Selecting previously unselected package clang.
+Preparing to unpack .../clang_1%3a18.0-59~exp2_amd64.deb ...
+Unpacking clang (1:18.0-59~exp2) ...
+Setting up libsqlite3-0:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up libsqlite3-dev:amd64 (3.45.1-1ubuntu2.15) ...
+Setting up clang (1:18.0-59~exp2) ...
+Setting up sqlite3 (3.45.1-1ubuntu2.15) ...
+Processing triggers for man-db (2.12.0-4build2) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+▶ Atto programs with event-sourced actors
+  ✔ each kind of answer (38704.779852ms)
+  ✔ a repeat gives the same answers and changes nothing (37834.33444ms)
+  ✔ killed at random moments, it never loses, repeats or halves a transfer (38893.332084ms)
+  ✖ two running programs share the actors (37823.569595ms)
+  ✔ a program without its journal does not start (871.180065ms)
+  ✔ what the compiler refuses (47.496714ms)
+✖ Atto programs with event-sourced actors (38905.857302ms)
+ℹ tests 6
+ℹ suites 1
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38960.859219
+
+✖ failing tests:
+
+test at tests/event_sourced_program_v1.test.mjs:151:3
+✖ two running programs share the actors (37823.569595ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  1 !== 0
+  
+      at TestContext.<anonymous> (file:///home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/tests/event_sourced_program_v1.test.mjs:155:14)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async Promise.all (index 3)
+      at async Suite.run (node:internal/test_runner/test:1905:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
