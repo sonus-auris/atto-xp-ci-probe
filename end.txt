@@ -1,0 +1,77 @@
++ sudo apt-get update -q
++ sudo apt-get install -qy clang libsqlite3-dev
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+ systemctl restart packagekit.service php8.3-fpm.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
++ cd cl
++ cargo build -q --locked --bin orescranelift
+info: syncing channel updates for 1.99.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-10-15 for version 1.99.1 (58cf8f9c3 2026-10-13)
+info: downloading 5 components
+warn: the missing active toolchain `1.99.1-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
++ export ATTO_LLVM=/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/cl/target/debug/orescranelift ATTO_ACTOR_OUTPUT=.o TSAN_OPTIONS=halt_on_error=1
++ ATTO_LLVM=/home/runner/work/atto-xp-ci-probe/atto-xp-ci-probe/cl/target/debug/orescranelift
++ ATTO_ACTOR_OUTPUT=.o
++ TSAN_OPTIONS=halt_on_error=1
++ case "address" in
++ cd ../llvm
++ ES_SANITIZE=address,undefined
++ node --test tests/event_sourced_program_v1.test.mjs
+▶ Atto programs with event-sourced actors
+  ✔ each kind of answer (77849.571887ms)
+  ✔ a repeat gives the same answers and changes nothing (76519.676513ms)
+  ✔ killed at random moments, it never loses, repeats or halves a transfer (78675.648337ms)
+  ✔ 32 transfers at once, killed at random moments (82198.381039ms)
+  ✔ two running programs share the actors (746.228943ms)
+  ✔ the actors can live in several journals, in a fixed order (1587.533258ms)
+  ✔ a transfer that a killed program left open ends while another program runs (7602.172507ms)
+  ✔ a program without its journal does not start (56.097276ms)
+  ✔ what the compiler refuses (103.723857ms)
+✔ Atto programs with event-sourced actors (85482.048738ms)
+ℹ tests 9
+ℹ suites 1
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 85547.473987
++ ES_SANITIZE=address,undefined
++ node --test tests/event_sourced_actor_v1.test.mjs
+▶ event-sourced actors
+  ﹣ the C interface refuses a wrong order of calls, and threads can share a store (9.094983ms) # SKIP
+  ✔ values have the bytes that Java writes, and no others are read (8747.808401ms)
+  ✔ fields are stored in the same order as in Java (24.823249ms)
+  ✔ refusals, effects and a second owner: the file has the rows of the Rust journal (8948.539505ms)
+  ✔ the event type gains a case, and an older program returns: the file has the rows of the Rust journal (9124.939197ms)
+  ✔ takes over a file of the Rust journal (8846.769063ms)
+  ✔ a kill before the commit loses the command, and a kill after it does not (147.03849ms)
+  ✔ a commit with an unknown outcome is settled before the answer (128.98021ms)
+25 kills, 180 acknowledged commands, 8 kills between commit and reply
+  ✔ random kills lose no acknowledged command and repeat none (1261.012326ms)
+  ✔ an owner that was replaced can neither write nor look up (100.281228ms)
+  ✔ a refusal is final, and a fault stores nothing (679.611226ms)
+  ✔ limits (553.094126ms)
+  ✔ effects are sent until a receiver has stored them (210.571468ms)
+  ✔ a start reads few events, and gives the same state as reading all of them (822.362777ms)
+  ✔ a changed program replays, and keeps or refuses old events (1931.708585ms)
+  ✔ damaged data stops the owner (1254.955967ms)
+✔ event-sourced actors (11539.628283ms)
+ℹ tests 16
+ℹ suites 1
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 11627.173396
