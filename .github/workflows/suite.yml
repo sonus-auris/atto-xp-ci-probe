@@ -1,21 +1,15 @@
-name: claude-bc-net
-on: { push: { branches: ["mirror/claude-bc-net"] } }
+name: claude-bc-susp
+on: { push: { branches: ["mirror/claude-bc-susp"] } }
 permissions: { contents: read }
 jobs:
   main:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c
-    with: { compilers: '["rs", "rs-nominal", "llvm-actors", "java", "cranelift"]', ref: main, checker-ref: 6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c }
-  net:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c
-    with: { compilers: '["net"]', ref: 9eb0ea68bfb8029aac0b5fe66b142623d407619d, checker-ref: 6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c }
-  llvm:
-    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c
-    with: { compilers: '["llvm"]', ref: 2b46f3ebf800b670d91647fd7db944b7031bc0a5, checker-ref: 6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c }
+    uses: atto-lang/atto-borrow-checker.rs/.github/workflows/shared-ownership-programs.yml@b2295501f9d77745f731cd632069c3bfa155e83d
+    with: { compilers: '["rs", "rs-nominal", "llvm", "llvm-actors", "java", "cranelift"]', ref: main, checker-ref: b2295501f9d77745f731cd632069c3bfa155e83d }
   tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - run: |
-          git clone -q https://github.com/atto-lang/atto-borrow-checker.rs.git src && cd src && git checkout -q --detach 6bf07b9fcc2d75cd185aeb30ac72ee755a563d5c
+          git clone -q https://github.com/atto-lang/atto-borrow-checker.rs.git src && cd src && git checkout -q --detach b2295501f9d77745f731cd632069c3bfa155e83d
           cargo test --release --all-targets --locked --no-fail-fast > ../log 2>&1 || rc=1
           grep -E "^test .*FAILED$" ../log || true; grep -E "^test result" ../log | awk '{p+=$4;f+=$6} END {print "TOTAL passed",p,"failed",f}'; exit ${rc:-0}
